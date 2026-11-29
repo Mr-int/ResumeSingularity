@@ -536,6 +536,25 @@ export const forgotPassword = async (email) => {
 };
 
 /**
+ * PATCH /auth/me — почта и телефон учётки. Пустые поля не передавать:
+ * сервер пустую строку не стирает, но и не должен получать её как «очистить».
+ */
+export const patchAuthAccount = async (body) => {
+    const response = await fetch(`${API_BASE_URL}auth/me`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        throw await parseAuthError(response);
+    }
+    const data = await response.json().catch(() => ({}));
+    applyAuthMeToStorage(data);
+    return data;
+};
+
+/**
  * POST /auth/change-password
  */
 export const changePassword = async (currentPassword, newPassword) => {
