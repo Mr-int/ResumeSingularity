@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
-import { getStoredRole, getStoredUserId } from '../services/authApi.js';
+import { getStoredRole } from '../services/authApi.js';
+import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
@@ -39,7 +40,8 @@ const RecruitmentRequestPage = () => {
     const role = getStoredRole();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
-    const userId = getStoredUserId();
+    const [cardId, setCardId] = useState(null);
+    const [cardReady, setCardReady] = useState(false);
     const [request, setRequest] = useState(null);
     const [form, setForm] = useState(null);
     const [responses, setResponses] = useState([]);
@@ -100,17 +102,43 @@ const RecruitmentRequestPage = () => {
         };
     }, [load]);
 
-    const canManage = isRecruiter && belongsToUser(request, userId);
+    useEffect(() => {
+        if (!isRecruiter && !isStudent) {
+            setCardId(null);
+            setCardReady(true);
+            return undefined;
+        }
+        let cancelled = false;
+        setCardReady(false);
+        const loadCard = isRecruiter ? getRecruiterMe() : getStudentMe();
+        loadCard
+            .then((card) => {
+                if (cancelled) return;
+                const next = card?.id;
+                setCardId(next == null || next === '' ? null : String(next));
+                setCardReady(true);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setCardId(null);
+                setCardReady(true);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isRecruiter, isStudent]);
+
+    const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
     const archived = request?.status === 'ARCHIVED';
     const open = request?.status === 'OPEN';
     const needed = Number(request?.studentCount) || 0;
     const accepted = responses.filter((row) => row?.status === 'ACCEPTED').length;
     const hasPlaces = accepted < needed;
 
-    // Отклик без studentId не считаем своим: иначе студент увидит чужой отклик
-    // как «Мой отклик» и не сможет отправить свой. Идентификаторы не выдумываем.
-    const ownResponse = isStudent && userId
-        ? responses.find((row) => row?.studentId != null && String(row.studentId) === String(userId)) || null
+    // studentId в отклике — id карточки студента (GET /student/me), не users.id.
+    // Пока карточка не загружена, отклик своим не считаем и кнопку не показываем.
+    const ownResponse = isStudent && cardReady && cardId
+        ? responses.find((row) => row?.studentId != null && String(row.studentId) === String(cardId)) || null
         : null;
 
     async function handleSave(event) {
@@ -316,7 +344,9 @@ const RecruitmentRequestPage = () => {
                         {isStudent ? (
                             <section className="catalog__block">
                                 <h2 className="catalog__blockTitle">Мой отклик</h2>
-                                {ownResponse ? (
+                                {!cardReady ? (
+                                    <p className="catalog__meta">Загрузка отклика…</p>
+                                ) : ownResponse ? (
                                     <p>
                                         <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
                                             {labelOf(RESPONSE_STATUS, ownResponse.status)}

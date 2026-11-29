@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import {
+    EMAIL_CONFIRMATION_EMAIL_KEY,
     EMAIL_CONFIRMATION_PENDING_KEY,
     REGISTRATION_PENDING_ROLE_KEY,
     fetchAuthMe,
@@ -8,6 +9,7 @@ import {
     getStoredRole,
     isAuthenticated,
 } from '../../services/authApi.js';
+import { getRecruiterMe } from '../../services/getApi.js';
 
 const ProtectedRoute = ({ children }) => {
     const location = useLocation();
@@ -34,7 +36,7 @@ const ProtectedRoute = ({ children }) => {
         const storedUnverified = getStoredRole() === 'RECRUITER' && getStoredEmailVerified() === false;
         setNeedsEmailConfirm(storedUnverified);
         fetchAuthMe()
-            .then((me) => {
+            .then(async (me) => {
                 if (cancelled) return;
                 const role = String(me?.role || '').toUpperCase();
                 const unverified = role === 'RECRUITER' && me?.emailVerified === false;
@@ -42,6 +44,18 @@ const ProtectedRoute = ({ children }) => {
                 if (unverified) {
                     sessionStorage.setItem(EMAIL_CONFIRMATION_PENDING_KEY, '1');
                     sessionStorage.setItem(REGISTRATION_PENDING_ROLE_KEY, 'recruiter');
+                    let email = String(me?.email || '').trim();
+                    if (!email) {
+                        try {
+                            const card = await getRecruiterMe();
+                            email = String(card?.email || '').trim();
+                        } catch {
+                            email = '';
+                        }
+                    }
+                    if (email) {
+                        sessionStorage.setItem(EMAIL_CONFIRMATION_EMAIL_KEY, email);
+                    }
                 }
             })
             .catch(() => {

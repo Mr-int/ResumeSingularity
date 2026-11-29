@@ -197,10 +197,12 @@ export function payloadFromForm(form) {
 }
 
 /**
- * Frontend-проверка владельца заявки: сервер всё равно обязан
- * авторизовать каждое действие. Подтверждённый DTO заявки не содержит ID владельца,
- * поэтому при неизвестном ID интерфейс действия не скрывает (не доказательство владения).
- * `companyId` не используется: это ID компании, а не пользователя.
+ * Сверка владельца заявки с id карточки работодателя (`GET /recruiter/me`.id).
+ * В DTO `recruiterId` — id карточки, не `users.id` из `/auth/me`.
+ * Без id карточки или без поля владельца действия не показываем:
+ * запасной `true` прятал бы кнопки у чужой заявки или показывал их до загрузки.
+ * `companyId` не используется: это id компании, а не карточки.
+ * Сервер всё равно авторизует каждое действие.
  */
 const OWNER_FIELDS = [
     'recruiterId',
@@ -210,10 +212,11 @@ const OWNER_FIELDS = [
     'userId',
 ];
 
-export function belongsToUser(row, userId) {
+export function belongsToUser(row, cardId) {
+    if (cardId == null || cardId === '') return false;
     const known = OWNER_FIELDS
         .map((field) => row?.[field])
         .filter((value) => value !== undefined && value !== null && value !== '');
-    if (!known.length || !userId) return true;
-    return known.some((value) => String(value) === String(userId));
+    if (!known.length) return false;
+    return known.some((value) => String(value) === String(cardId));
 }

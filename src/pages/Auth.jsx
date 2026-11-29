@@ -12,6 +12,7 @@ import {
     fetchAuthMe,
     isAuthenticated,
 } from '../services/authApi.js';
+import { getRecruiterMe } from '../services/getApi.js';
 import { resolveStudentOnboarding } from '../services/studentOnboardingApi.js';
 
 const Auth = () => {
@@ -56,8 +57,17 @@ const Auth = () => {
                     if (me.username) {
                         sessionStorage.setItem(REGISTRATION_USERNAME_KEY, me.username);
                     }
-                    if (me.email) {
-                        sessionStorage.setItem(EMAIL_CONFIRMATION_EMAIL_KEY, me.email);
+                    let email = String(me.email || '').trim();
+                    if (!email) {
+                        try {
+                            const card = await getRecruiterMe();
+                            email = String(card?.email || '').trim();
+                        } catch {
+                            email = '';
+                        }
+                    }
+                    if (email) {
+                        sessionStorage.setItem(EMAIL_CONFIRMATION_EMAIL_KEY, email);
                     }
                     return '/registration?role=recruiter';
                 }
