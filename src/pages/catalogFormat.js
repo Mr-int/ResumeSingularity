@@ -200,6 +200,7 @@ export function payloadFromForm(form) {
  * Проверка владельца заявки перенесена в чистые правила 1.0.9.
  * Сравниваем только подтверждённое поле `recruiterId` с id карточки
  * (`GET /recruiter/me.id`). Неизвестный владелец прав управления не даёт.
+ * `companyId` — id компании, `userId` — id пользователя; оба поля не подходят.
  */
 export { OWNER_FIELDS } from '../utils/release109Logic.js';
 export { belongsToCard as belongsToUser } from '../utils/release109Logic.js';

@@ -84,6 +84,18 @@ const ProtectedRoute = ({ children }) => {
                 if (unverified) {
                     sessionStorage.setItem(EMAIL_CONFIRMATION_PENDING_KEY, '1');
                     sessionStorage.setItem(REGISTRATION_PENDING_ROLE_KEY, 'recruiter');
+                    let email = String(me?.email || '').trim();
+                    if (!email) {
+                        try {
+                            const card = await getRecruiterMe();
+                            email = String(card?.email || '').trim();
+                        } catch {
+                            email = '';
+                        }
+                    }
+                    if (email) {
+                        sessionStorage.setItem(EMAIL_CONFIRMATION_EMAIL_KEY, email);
+                    }
                 }
                 setAuth((prev) => ({
                     ...prev,

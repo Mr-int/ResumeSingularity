@@ -834,7 +834,9 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         <>
             <h2 className="registerForm__heading">Введите код из письма</h2>
             <p className="registerForm__subheading">
-                Отправили на почтовый ящик {formData.email || pendingEmail}, если входящих нет, проверьте спам
+                {String(formData.email || pendingEmail || '').trim()
+                    ? `Отправили на почтовый ящик ${String(formData.email || pendingEmail).trim()}, если входящих нет, проверьте спам`
+                    : 'Отправили код на почту. Если входящих нет, проверьте спам'}
             </p>
             <div
                 className="registerForm__codeRow"

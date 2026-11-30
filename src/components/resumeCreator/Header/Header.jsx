@@ -335,7 +335,7 @@ const Header = ({
                 return;
             }
 
-            goAuthed('/profile');
+            goAuthed('/account');
             return;
         }
 
