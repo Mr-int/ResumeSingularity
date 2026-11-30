@@ -1,6 +1,16 @@
 import { getImageUrl } from '../config/api.js';
 
+export {
+    draftPayloadFromForm,
+    emptyRequestForm,
+    formFromRequest,
+    fromApiDateTime,
+    payloadFromForm,
+    toApiDateTime,
+} from '../utils/recruitmentForm.js';
+
 export const REQUEST_STATUS = {
+    DRAFT: 'Черновик',
     OPEN: 'Открыта',
     CLOSED: 'Закрыта',
     ARCHIVED: 'В архиве',
@@ -18,6 +28,26 @@ export const COOPERATION_FORMAT = {
     INTERNSHIP: 'Стажировка',
     VACANCY: 'Вакансия',
     OTHER: 'Другое',
+};
+
+export const PAPERWORK = {
+    SELF_EMPLOYED: 'СМЗ/ИП',
+    LABOR_CODE: 'ТК РФ',
+    OTHER: 'Другое',
+};
+
+export const ENGAGEMENT = {
+    FULL_TIME: 'Фулл-тайм',
+    PART_TIME: 'Парт-тайм',
+    PROJECT_WORK: 'Проектная работа',
+    OTHER: 'Другое',
+};
+
+export const WEEKLY_LOAD = {
+    UP_TO_10: 'до 10 ч/нед',
+    H10_TO_19: '10–19 ч/нед',
+    H20_TO_39: '20–39 ч/нед',
+    H40_PLUS: '40+ ч/нед',
 };
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
@@ -77,123 +107,6 @@ export function formatWhen(value) {
     const date = new Date(text.length === 16 ? `${text}:00` : text);
     if (Number.isNaN(date.getTime())) return '—';
     return text.replace('T', ' ').slice(0, 16);
-}
-
-export function toApiDateTime(value) {
-    if (value == null) return null;
-    const text = String(value).trim();
-    if (!text) return null;
-    if (!LOCAL_DATE_TIME.test(text)) return null;
-
-    // datetime-local хранит локальное время без зоны — не преобразуем его в UTC,
-    // чтобы сервер получил те же часы, которые выбрал пользователь.
-    const withSeconds = text.length === 16 ? `${text}:00` : text.slice(0, 19);
-    const date = new Date(withSeconds);
-    if (Number.isNaN(date.getTime())) return null;
-    return withSeconds;
-}
-
-export function fromApiDateTime(value) {
-    if (!value) return '';
-    const text = String(value);
-    if (!LOCAL_DATE_TIME.test(text)) return '';
-    return text.slice(0, 16);
-}
-
-export function emptyRequestForm() {
-    return {
-        tasks: '',
-        qualificationRequirements: '',
-        workConditions: '',
-        studentCount: '1',
-        cooperationFormat: '',
-        readyToRequestStudents: '',
-        scheduleNote: '',
-        extraInfo: '',
-        publishedFrom: '',
-        publishedTo: '',
-        specialityIds: [],
-        cityIds: [],
-    };
-}
-
-const idsFrom = (value) =>
-    asArray(value)
-        .map((item) => (item && typeof item === 'object' ? item.id : item))
-        .map(Number)
-        .filter((id) => Number.isInteger(id) && id > 0);
-
-export function formFromRequest(row) {
-    let ready = '';
-    if (row?.readyToRequestStudents === true) ready = 'yes';
-    if (row?.readyToRequestStudents === false) ready = 'no';
-
-    const count = Number(row?.studentCount);
-    return {
-        tasks: row?.tasks ?? '',
-        qualificationRequirements: row?.qualificationRequirements ?? '',
-        workConditions: row?.workConditions ?? '',
-        studentCount: String(Number.isInteger(count) && count > 0 ? count : 1),
-        cooperationFormat: row?.cooperationFormat ?? '',
-        readyToRequestStudents: ready,
-        scheduleNote: row?.scheduleNote ?? '',
-        extraInfo: row?.extraInfo ?? '',
-        publishedFrom: fromApiDateTime(row?.publishedFrom),
-        publishedTo: fromApiDateTime(row?.publishedTo),
-        specialityIds: idsFrom(row?.specialityIds),
-        cityIds: idsFrom(row?.cityIds),
-    };
-}
-
-export function payloadFromForm(form) {
-    const source = form || {};
-    const tasks = String(source.tasks ?? '').trim();
-    const qualificationRequirements = String(source.qualificationRequirements ?? '').trim();
-    const workConditions = String(source.workConditions ?? '').trim();
-    const studentCount = Number(source.studentCount);
-    const specialityIds = [...new Set(idsFrom(source.specialityIds))];
-    const cityIds = [...new Set(idsFrom(source.cityIds))];
-    const publishedFrom = toApiDateTime(source.publishedFrom);
-    const publishedTo = toApiDateTime(source.publishedTo);
-
-    if (!tasks || !qualificationRequirements || !workConditions) {
-        throw new Error('Заполните задачи, требования и условия работы');
-    }
-    if (!Number.isInteger(studentCount) || studentCount < 1) {
-        throw new Error('Укажите число студентов от 1');
-    }
-    if (!specialityIds.length) throw new Error('Выберите хотя бы одну специальность');
-    if (!cityIds.length) throw new Error('Выберите хотя бы один город');
-    if (source.publishedFrom && !publishedFrom) {
-        throw new Error('Проверьте дату начала публикации');
-    }
-    if (source.publishedTo && !publishedTo) {
-        throw new Error('Проверьте дату окончания публикации');
-    }
-    if (publishedFrom && publishedTo && publishedFrom > publishedTo) {
-        throw new Error('Начало публикации позже её конца');
-    }
-
-    let readyToRequestStudents = null;
-    if (source.readyToRequestStudents === 'yes') readyToRequestStudents = true;
-    if (source.readyToRequestStudents === 'no') readyToRequestStudents = false;
-
-    const optionalText = (value) => String(value ?? '').trim() || null;
-
-    return {
-        tasks,
-        qualificationRequirements,
-        workConditions,
-        studentCount,
-        cooperationFormat: source.cooperationFormat || null,
-        readyToRequestStudents,
-        scheduleNote: optionalText(source.scheduleNote),
-        extraInfo: optionalText(source.extraInfo),
-        publishedFrom,
-        publishedTo,
-        specialityIds,
-        cityIds,
-    };
 }
 
 /**

@@ -16,7 +16,7 @@ const normalizePage = (data, page, size) => ({
     totalPages: Number.isFinite(data?.totalPages) ? data.totalPages : 0,
 });
 
-const ALLOWED_STATUSES = ['OPEN', 'CLOSED', 'ARCHIVED'];
+const ALLOWED_STATUSES = ['DRAFT', 'OPEN', 'CLOSED', 'ARCHIVED'];
 
 export const filterRecruitmentRequests = async (
     { status, page = 0, size = 20, signal } = {},
@@ -46,10 +46,27 @@ export const createRecruitmentRequest = (body) =>
         body: JSON.stringify(body),
     });
 
+/** POST /recruitment-requests/drafts — неполные данные допустимы. */
+export const createRecruitmentDraft = (body) =>
+    apiClientJson('recruitment-requests/drafts', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        debugScenario: 'request.manage',
+        debugStage: 'request.draft.create',
+    });
+
 export const updateRecruitmentRequest = (id, body) =>
     apiClientJson(`recruitment-requests/${pathId(id)}`, {
         method: 'PUT',
         body: JSON.stringify(body),
+    });
+
+/** POST /recruitment-requests/{id}/publish — только из DRAFT. */
+export const publishRecruitmentDraft = (id) =>
+    apiClientJson(`recruitment-requests/${pathId(id)}/publish`, {
+        method: 'POST',
+        debugScenario: 'request.manage',
+        debugStage: 'request.publish',
     });
 
 export const closeRecruitmentRequest = (id) =>

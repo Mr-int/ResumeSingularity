@@ -374,6 +374,12 @@
     color: #fde68a;
 }
 
+.catalog__status--DRAFT {
+    background: rgba(163, 163, 163, 0.12);
+    border-color: rgba(163, 163, 163, 0.35);
+    color: #d4d4d8;
+}
+
 .catalog__list {
     display: flex;
     flex-direction: column;

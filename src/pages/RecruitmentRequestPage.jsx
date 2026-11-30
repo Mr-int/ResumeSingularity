@@ -4,7 +4,7 @@ import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
 import { getStoredRole } from '../services/authApi.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
-import { getAllSpecialities } from '../services/studentApi.js';
+import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
     archiveRecruitmentRequest,
@@ -12,15 +12,20 @@ import {
     getRecruitmentRequest,
     listCatalogCities,
     listRecruitmentResponses,
+    publishRecruitmentDraft,
     rejectRecruitmentResponse,
     respondToRecruitment,
     updateRecruitmentRequest,
 } from '../services/recruitmentApi.js';
 import {
     COOPERATION_FORMAT,
+    ENGAGEMENT,
+    PAPERWORK,
     REQUEST_STATUS,
     RESPONSE_STATUS,
+    WEEKLY_LOAD,
     belongsToUser,
+    draftPayloadFromForm,
     formFromRequest,
     formatWhen,
     labelOf,
@@ -50,6 +55,7 @@ const RecruitmentRequestPage = () => {
     const [responsesLoaded, setResponsesLoaded] = useState(false);
     const [specialities, setSpecialities] = useState([]);
     const [cities, setCities] = useState([]);
+    const [skills, setSkills] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [responsesError, setResponsesError] = useState('');
@@ -67,11 +73,12 @@ const RecruitmentRequestPage = () => {
         setResponsesLoaded(false);
 
         // Заявка — обязательный запрос, остальные данные не должны ломать страницу.
-        const [requestResult, responseResult, specialityResult, cityResult] = await Promise.allSettled([
+        const [requestResult, responseResult, specialityResult, cityResult, skillResult] = await Promise.allSettled([
             getRecruitmentRequest(id),
             listRecruitmentResponses(id, { skipAuthRedirect: true, skipSessionClearOn403: true }),
             getAllSpecialities(),
             listCatalogCities(),
+            getAllSkills(),
         ]);
 
         if (generation.current !== token) return;
@@ -106,6 +113,7 @@ const RecruitmentRequestPage = () => {
         );
         setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
         setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
+        setSkills(skillResult.status === 'fulfilled' ? skillResult.value || [] : []);
         setLoading(false);
         logDebug109(() => ({
             scenario: 'requestPage.open',
@@ -172,6 +180,7 @@ const RecruitmentRequestPage = () => {
 
     // Неизвестный владелец или неизвестная карточка не дают права управления.
     const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
+    const draft = request?.status === 'DRAFT';
     const archived = request?.status === 'ARCHIVED';
     const open = request?.status === 'OPEN';
     const needed = Number(request?.studentCount) || 0;
@@ -235,12 +244,47 @@ const RecruitmentRequestPage = () => {
         setNotice('');
         setError('');
         try {
-            const saved = await updateRecruitmentRequest(id, payloadFromForm(form));
+            const payload = draft ? draftPayloadFromForm(form) : payloadFromForm(form);
+            const saved = await updateRecruitmentRequest(id, payload);
             setRequest(saved);
             setForm(formFromRequest(saved));
-            setNotice('Заявка сохранена');
+            setNotice(draft ? 'Черновик сохранён' : 'Заявка сохранена');
         } catch (err) {
             setError(err.message || 'Не удалось сохранить');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handlePublish() {
+        if (!canManage || !draft) return;
+        setSaving(true);
+        setNotice('');
+        setError('');
+        let draftSaved = false;
+        try {
+            // Публикуем актуальную форму: сервер проверяет сохранённые поля черновика.
+            await updateRecruitmentRequest(id, draftPayloadFromForm(form));
+            draftSaved = true;
+            await publishRecruitmentDraft(id);
+            await load();
+            setNotice('Заявка опубликована');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.publish.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
+        } catch (err) {
+            if (draftSaved) await load();
+            setError(err.message || 'Не удалось опубликовать черновик');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.publish.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
         } finally {
             setSaving(false);
         }
@@ -416,6 +460,16 @@ const RecruitmentRequestPage = () => {
                             </div>
                             {canManage && !archived ? (
                                 <div className="catalog__actions">
+                                    {draft ? (
+                                        <button
+                                            type="button"
+                                            className="catalog__btn"
+                                            disabled={saving}
+                                            onClick={handlePublish}
+                                        >
+                                            Опубликовать
+                                        </button>
+                                    ) : null}
                                     {open ? (
                                         <button
                                             type="button"
@@ -426,7 +480,7 @@ const RecruitmentRequestPage = () => {
                                             Закрыть
                                         </button>
                                     ) : null}
-                                    {open || request.status === 'CLOSED' ? (
+                                    {!draft && (open || request.status === 'CLOSED') ? (
                                         <button
                                             type="button"
                                             className="catalog__btn catalog__btn--quiet"
@@ -472,6 +526,36 @@ const RecruitmentRequestPage = () => {
                                 <div className="catalog__fact">
                                     <dt className="catalog__factLabel">Специальности</dt>
                                     <dd className="catalog__factValue">{namesById(request.specialityIds, specialities)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Навыки</dt>
+                                    <dd className="catalog__factValue">{namesById(request.skillIds, skills)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Оплата</dt>
+                                    <dd className="catalog__factValue">
+                                        {request.paid === true ? 'Оплачивается' : 'Не оплачивается'}
+                                    </dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Зарплата</dt>
+                                    <dd className="catalog__factValue">
+                                        {request.paid === true && request.salary != null
+                                            ? `${request.salary} ₽`
+                                            : '—'}
+                                    </dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Оформление</dt>
+                                    <dd className="catalog__factValue">{labelOf(PAPERWORK, request.paperwork)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Занятость</dt>
+                                    <dd className="catalog__factValue">{labelOf(ENGAGEMENT, request.engagement)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Нагрузка в неделю</dt>
+                                    <dd className="catalog__factValue">{labelOf(WEEKLY_LOAD, request.weeklyLoad)}</dd>
                                 </div>
                             </dl>
                         </section>
@@ -553,19 +637,34 @@ const RecruitmentRequestPage = () => {
 
                         {canManage && !archived && form ? (
                             <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Редактирование</h2>
+                                <h2 className="catalog__blockTitle">
+                                    {draft ? 'Черновик — можно сохранить неполным' : 'Редактирование'}
+                                </h2>
                                 <form onSubmit={handleSave}>
                                     <RecruitmentRequestForm
                                         form={form}
                                         onChange={setForm}
                                         specialities={specialities}
                                         cities={cities}
+                                        skills={skills}
                                         disabled={saving}
                                     />
                                     <div className="catalog__formActions">
                                         <button type="submit" className="catalog__btn" disabled={saving}>
-                                            {saving ? 'Сохранение…' : 'Сохранить'}
+                                            {saving
+                                                ? 'Сохранение…'
+                                                : draft ? 'Сохранить черновик' : 'Сохранить'}
                                         </button>
+                                        {draft ? (
+                                            <button
+                                                type="button"
+                                                className="catalog__btn catalog__btn--ghost"
+                                                disabled={saving}
+                                                onClick={handlePublish}
+                                            >
+                                                Сохранить и опубликовать
+                                            </button>
+                                        ) : null}
                                     </div>
                                 </form>
                             </section>
