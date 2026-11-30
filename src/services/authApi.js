@@ -1,4 +1,16 @@
 import { API_BASE_URL } from '../config/api.js';
+import {
+    debug109Enabled,
+    debugElapsed,
+    debugStart,
+    errorTypeOf,
+    flagsOf,
+    idsOf,
+    logDebug109,
+    presenceOf,
+    shapeOf,
+} from '../utils/debug109.js';
+import { isPatchResponseEmpty, mergeAuthPatch } from '../utils/release109Logic.js';
 
 const AUTH_FLAG_KEY = 'isAuthenticated';
 /** Пока студент не подтвердил почту, /registration не должен сбрасывать его из‑за cookie. */
@@ -20,6 +32,14 @@ export const AUTH_ACCOUNT_STATUS_KEY = 'resumeAuthAccountStatus';
 export const AUTH_EMAIL_VERIFIED_KEY = 'resumeAuthEmailVerified';
 
 let refreshInFlight = null;
+
+const DEBUG_ID_FIELDS = [
+    'id', 'userId', 'cardId', 'recruiterId', 'studentId', 'requestId', 'responseId',
+];
+const DEBUG_AUTH_PRESENT_FIELDS = [
+    'id', 'email', 'phoneNumber', 'emailVerified', 'role', 'roles', 'authorities', 'accountStatus',
+];
+const DEBUG_AUTH_FLAG_FIELDS = ['role', 'accountStatus', 'emailVerified'];
 
 /** Кастомное событие об изменении состояния авторизации в этой вкладке. */
 export const AUTH_CHANGE_EVENT = 'resume:auth-change';
@@ -107,33 +127,70 @@ export const getStoredUserId = () => localStorage.getItem(AUTH_USER_ID_KEY) || n
 
 export const getStoredRole = () => normalizeRole(localStorage.getItem(AUTH_ROLE_KEY));
 
-const requestAuthMe = async () => {
-    const response = await fetch(`${API_BASE_URL}auth/me`, {
-        method: 'GET',
-        credentials: 'include',
-    });
-    if (!response.ok) {
-        const err = new Error(`auth/me failed: ${response.status}`);
-        err.status = response.status;
-        throw err;
-    }
+const readStoredAuthProfile = () => ({
+    id: getStoredUserId() || undefined,
+    username: localStorage.getItem(AUTH_USERNAME_KEY) || undefined,
+    accountStatus: getStoredAccountStatus() || undefined,
+    emailVerified: getStoredEmailVerified() ?? undefined,
+});
+
+const requestAuthMe = async (stage = 'authMe.load') => {
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
     let data = {};
-    const contentType = response.headers.get('content-type');
-    if (contentType?.includes('application/json')) {
-        try {
-            data = await response.json();
-        } catch {
-            data = {};
+
+    try {
+        const response = await fetch(`${API_BASE_URL}auth/me`, {
+            method: 'GET',
+            credentials: 'include',
+        });
+        httpStatus = response.status;
+        if (!response.ok) {
+            const err = new Error(`auth/me failed: ${response.status}`);
+            err.status = response.status;
+            throw err;
+        }
+        const contentType = response.headers.get('content-type');
+        if (contentType?.includes('application/json')) {
+            try {
+                data = await response.json();
+            } catch {
+                data = {};
+            }
+        }
+        ok = true;
+        return data;
+    } catch (error) {
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
+        throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: 'authMe.load',
+                stage,
+                endpoint: 'auth/me',
+                method: 'GET',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+                shape: shapeOf(data),
+                present: presenceOf(data, DEBUG_AUTH_PRESENT_FIELDS),
+                ids: idsOf(data, DEBUG_ID_FIELDS),
+                flags: flagsOf(data, DEBUG_AUTH_FLAG_FIELDS),
+            }));
         }
     }
-    return data;
 };
 
 /**
  * GET /auth/me — роль, accountStatus, emailVerified и id в localStorage.
  */
 export const fetchAuthMe = async (options) => {
-    const data = await requestAuthMe();
+    const data = await requestAuthMe(options?.stage);
     // notify:false — обновляем кэш, но не провоцируем повторный AUTH_CHANGE_EVENT.
     applyAuthMeToStorage(data, options);
     return data;
@@ -145,7 +202,7 @@ export const fetchAuthMe = async (options) => {
  * повторный fetch (иначе зацикливание слушателя AUTH_CHANGE_EVENT).
  */
 export const fetchAuthMeRole = async () => {
-    const data = await requestAuthMe();
+    const data = await requestAuthMe('authMe.role');
     return extractRoleFromMe(data);
 };
 
@@ -231,16 +288,16 @@ export const clearServerSessionBeforeLogin = async () => {
             method: 'POST',
             credentials: 'include',
         });
-    } catch (e) {
-        console.warn('[AUTH] pre-login logout failed', e);
+    } catch {
+        /* Предварительный logout best-effort: ошибка не должна блокировать вход. */
     }
     try {
         await fetch(`${API_BASE_URL}auth/admin/logout`, {
             method: 'POST',
             credentials: 'include',
         });
-    } catch (e) {
-        console.warn('[AUTH] pre-login admin logout failed', e);
+    } catch {
+        /* То же для admin/logout. */
     }
     localStorage.removeItem(AUTH_FLAG_KEY);
     localStorage.removeItem(`${AUTH_FLAG_KEY}_time`);
@@ -256,13 +313,16 @@ export const clearServerSessionBeforeLogin = async () => {
  * @returns {Promise<Object>} Ответ сервера
  */
 export const login = async (username, password) => {
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
+    let parsedLoginData = null;
+
     try {
         await clearServerSessionBeforeLogin();
 
-        const url = `${API_BASE_URL}auth/login`;
-        console.log('[AUTH] Attempting login to:', url);
-
-        const response = await fetch(url, {
+        const response = await fetch(`${API_BASE_URL}auth/login`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -273,13 +333,10 @@ export const login = async (username, password) => {
                 password,
             }),
         });
-
-        console.log('[AUTH] Response status:', response.status);
-        console.log('[AUTH] Response headers:', Object.fromEntries(response.headers.entries()));
+        httpStatus = response.status;
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.error('[AUTH] Error response:', errorText);
             const err = new Error(parseLoginErrorMessage(response.status, errorText));
             err.status = response.status;
             throw err;
@@ -287,55 +344,64 @@ export const login = async (username, password) => {
 
         const contentType = response.headers.get('content-type');
         const contentLength = response.headers.get('content-length');
-        
-        let data = null;
 
-        if (contentLength && parseInt(contentLength) > 0) {
+        if (contentLength && parseInt(contentLength, 10) > 0) {
             if (contentType && contentType.includes('application/json')) {
                 try {
-                    data = await response.json();
-                } catch (e) {
-                    console.warn('[AUTH] Failed to parse JSON, response might be empty');
+                    parsedLoginData = await response.json();
+                } catch {
+                    parsedLoginData = null;
                 }
             } else {
                 const text = await response.text();
                 if (text) {
                     try {
-                        data = JSON.parse(text);
-                    } catch (e) {
-                        data = { message: text };
+                        parsedLoginData = JSON.parse(text);
+                    } catch {
+                        parsedLoginData = null;
                     }
                 }
             }
         }
 
-        const cookiesAfterLogin = document.cookie;
-        console.log('[AUTH] Login successful, cookies:', cookiesAfterLogin);
-        console.log('[AUTH] Response data:', data);
-
-        const setCookieHeader = response.headers.get('set-cookie');
-        console.log('[AUTH] Set-Cookie header:', setCookieHeader);
-
         localStorage.setItem(AUTH_FLAG_KEY, 'true');
-
         localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
         if (username != null && String(username).trim()) {
             localStorage.setItem(AUTH_USERNAME_KEY, String(username).trim());
         }
 
         // Login обычно 204 без тела — статус/роль берём из GET /auth/me
-        applyAuthMeToStorage(data);
+        applyAuthMeToStorage(parsedLoginData);
         try {
-            await fetchAuthMe();
-        } catch (e) {
-            console.warn('[AUTH] post-login auth/me failed', e);
+            await fetchAuthMe({ stage: 'login.post-auth-me' });
+        } catch {
+            /* /auth/me подтянется отдельной проверкой — вход уже состоялся. */
         }
         notifyAuthChange();
+        ok = true;
 
-        return data || { success: true };
+        return parsedLoginData || { success: true };
     } catch (error) {
-        console.error('[AUTH] Error during login:', error);
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
         throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: 'auth.login',
+                stage: 'login.submit',
+                endpoint: 'auth/login',
+                method: 'POST',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+                shape: shapeOf(parsedLoginData),
+                present: presenceOf(parsedLoginData, DEBUG_AUTH_PRESENT_FIELDS),
+                ids: idsOf(parsedLoginData, DEBUG_ID_FIELDS),
+                flags: flagsOf(parsedLoginData, DEBUG_AUTH_FLAG_FIELDS),
+            }));
+        }
     }
 };
 
@@ -491,34 +557,84 @@ const parseAuthError = async (response) => {
  * @param {string} code
  */
 export const confirmEmail = async (code) => {
-    const url = `${API_BASE_URL}auth/confirm-email`;
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ code }),
-    });
-    if (!response.ok) {
-        throw await parseAuthError(response);
-    }
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
+
     try {
-        await fetchAuthMe();
-    } catch {
-        /* сессия могла ещё не отдавать me — не валим confirm */
+        const response = await fetch(`${API_BASE_URL}auth/confirm-email`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ code }),
+        });
+        httpStatus = response.status;
+        if (!response.ok) {
+            throw await parseAuthError(response);
+        }
+        try {
+            await fetchAuthMe({ stage: 'account.emailConfirmation.post-me' });
+        } catch {
+            /* сессия могла ещё не отдавать me — не валим confirm */
+        }
+        ok = true;
+        return {};
+    } catch (error) {
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
+        throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: 'account.emailConfirmation',
+                stage: 'account.email.confirm',
+                endpoint: 'auth/confirm-email',
+                method: 'POST',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+            }));
+        }
     }
-    return {};
 };
 
 export const resendEmailConfirmation = async () => {
-    const url = `${API_BASE_URL}auth/resend-email-confirmation`;
-    const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'include',
-    });
-    if (!response.ok) {
-        throw await parseAuthError(response);
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}auth/resend-email-confirmation`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+        httpStatus = response.status;
+        if (!response.ok) {
+            throw await parseAuthError(response);
+        }
+        ok = true;
+        return {};
+    } catch (error) {
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
+        throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: 'account.emailResend',
+                stage: 'account.email.resend',
+                endpoint: 'auth/resend-email-confirmation',
+                method: 'POST',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+            }));
+        }
     }
-    return {};
 };
 
 export const forgotPassword = async (email) => {
@@ -536,20 +652,102 @@ export const forgotPassword = async (email) => {
 };
 
 /**
- * POST /auth/change-password
+ * PATCH /auth/me — почта и телефон аккаунта.
+ * Успешный пустой ответ не затирает существующие данные и не делает
+ * отсутствующее emailVerified равным false.
  */
-export const changePassword = async (currentPassword, newPassword) => {
-    const url = `${API_BASE_URL}auth/change-password`;
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ currentPassword, newPassword }),
-    });
-    if (!response.ok) {
-        throw await parseAuthError(response);
+export const patchAuthAccount = async (body) => {
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
+    let data = {};
+    const requestedEmail = Boolean(body?.email);
+    const requestedPhone = Boolean(body?.phoneNumber);
+
+    try {
+        const response = await fetch(`${API_BASE_URL}auth/me`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body),
+        });
+        httpStatus = response.status;
+        if (!response.ok) {
+            throw await parseAuthError(response);
+        }
+        data = await response.json().catch(() => ({}));
+        const merged = mergeAuthPatch(readStoredAuthProfile(), data);
+        applyAuthMeToStorage(merged);
+        ok = true;
+        return merged;
+    } catch (error) {
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
+        throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: requestedEmail ? 'account.emailChange' : requestedPhone ? 'account.phoneChange' : 'account.contacts',
+                stage: 'account.contacts.patch',
+                endpoint: 'auth/me',
+                method: 'PATCH',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+                shape: shapeOf(data),
+                present: presenceOf(data, DEBUG_AUTH_PRESENT_FIELDS),
+                ids: idsOf(data, DEBUG_ID_FIELDS),
+                flags: {
+                    ...flagsOf(data, DEBUG_AUTH_FLAG_FIELDS),
+                    requestedEmail,
+                    requestedPhone,
+                    responseEmpty: isPatchResponseEmpty(data),
+                },
+            }));
+        }
     }
-    return {};
+};
+
+/** POST /auth/change-password */
+export const changePassword = async (currentPassword, newPassword) => {
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}auth/change-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        httpStatus = response.status;
+        if (!response.ok) {
+            throw await parseAuthError(response);
+        }
+        ok = true;
+        return {};
+    } catch (error) {
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
+        throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: 'account.passwordChange',
+                stage: 'account.password.change',
+                endpoint: 'auth/change-password',
+                method: 'POST',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+            }));
+        }
+    }
 };
 
 /**
@@ -638,16 +836,10 @@ const postRefresh = async (path) => {
  * Параллельные вызовы ждут один in-flight refresh.
  */
 const refreshSessionInternal = async () => {
-    let meResponse;
-    try {
-        meResponse = await fetch(`${API_BASE_URL}auth/me`, {
-            method: 'GET',
-            credentials: 'include',
-        });
-    } catch (e) {
-        console.error('[AUTH] auth/me network error', e);
-        throw e;
-    }
+    const meResponse = await fetch(`${API_BASE_URL}auth/me`, {
+        method: 'GET',
+        credentials: 'include',
+    });
 
     if (meResponse.ok) {
         let me = {};
@@ -718,8 +910,8 @@ export const logoutServer = async () => {
                 credentials: 'include',
             });
         }
-    } catch (e) {
-        console.warn('[AUTH] logout request failed', e);
+    } catch {
+        /* Серверный logout best-effort: локальная сессия очищается всегда. */
     } finally {
         clearLocalAuth();
     }
@@ -727,6 +919,5 @@ export const logoutServer = async () => {
 
 export const logout = () => {
     clearLocalAuth();
-    console.log('[AUTH] Logged out, cleared all auth data');
 };
 

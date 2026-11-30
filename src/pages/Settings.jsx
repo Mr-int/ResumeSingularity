@@ -16,6 +16,7 @@ import {
     logoutServer,
 } from '../services/authApi.js';
 import { getImageUrl } from '../config/api.js';
+import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 import './accountPage.css';
 
 const specialtyLabel = (student) => {
@@ -57,6 +58,20 @@ const SettingsPage = () => {
                 const s = await getStudentMe();
                 setRole('student');
                 setProfile(s);
+                logDebug109(() => ({
+                    scenario: 'studentMe.load',
+                    stage: 'account.student.card',
+                    ok: true,
+                    ids: { cardId: s?.id },
+                    flags: { loaded: true, hasEmail: Boolean(String(s?.email || '').trim()) },
+                }));
+                logDebug109(() => ({
+                    scenario: 'account.load',
+                    stage: 'account.student.load',
+                    ok: true,
+                    ids: { cardId: s?.id },
+                    flags: { loading: false, ready: true },
+                }));
 
                 try {
                     const authMe = await fetchAuthMe();
@@ -117,6 +132,20 @@ const SettingsPage = () => {
                 const r = await getRecruiterMe();
                 setRole('recruiter');
                 setProfile(r);
+                logDebug109(() => ({
+                    scenario: 'recruiterMe.load',
+                    stage: 'account.recruiter.card',
+                    ok: true,
+                    ids: { cardId: r?.id },
+                    flags: { loaded: true, hasEmail: Boolean(String(r?.email || '').trim()) },
+                }));
+                logDebug109(() => ({
+                    scenario: 'account.load',
+                    stage: 'account.recruiter.load',
+                    ok: true,
+                    ids: { cardId: r?.id },
+                    flags: { loading: false, ready: true },
+                }));
             } catch (e2) {
                 if (e2.status === 404) {
                     setRole('recruiter_pending');
@@ -130,6 +159,13 @@ const SettingsPage = () => {
             setRole(null);
             setProfile(null);
             setError(err.message || 'Не удалось загрузить профиль');
+            logDebug109(() => ({
+                scenario: 'account.load',
+                stage: 'account.profile.load',
+                ok: false,
+                errorType: errorTypeOf(err),
+                flags: { loading: false, ready: false },
+            }));
         } finally {
             if (!soft) setLoading(false);
         }

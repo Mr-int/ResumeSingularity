@@ -197,23 +197,9 @@ export function payloadFromForm(form) {
 }
 
 /**
- * Frontend-проверка владельца заявки: сервер всё равно обязан
- * авторизовать каждое действие. Подтверждённый DTO заявки не содержит ID владельца,
- * поэтому при неизвестном ID интерфейс действия не скрывает (не доказательство владения).
- * `companyId` не используется: это ID компании, а не пользователя.
+ * Проверка владельца заявки перенесена в чистые правила 1.0.9.
+ * Сравниваем только подтверждённое поле `recruiterId` с id карточки
+ * (`GET /recruiter/me.id`). Неизвестный владелец прав управления не даёт.
  */
-const OWNER_FIELDS = [
-    'recruiterId',
-    'employerId',
-    'ownerId',
-    'createdById',
-    'userId',
-];
-
-export function belongsToUser(row, userId) {
-    const known = OWNER_FIELDS
-        .map((field) => row?.[field])
-        .filter((value) => value !== undefined && value !== null && value !== '');
-    if (!known.length || !userId) return true;
-    return known.some((value) => String(value) === String(userId));
-}
+export { OWNER_FIELDS } from '../utils/release109Logic.js';
+export { belongsToCard as belongsToUser } from '../utils/release109Logic.js';

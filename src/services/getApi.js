@@ -1,14 +1,6 @@
 import { apiClientJson } from '../utils/apiClient.js';
 import { API_BASE_URL, getImageUrl } from '../config/api.js';
 
-const withPageParams = (endpoint, pageable) => {
-    if (!pageable) return endpoint;
-    const page = typeof pageable.page === 'number' ? pageable.page : 0;
-    const size = typeof pageable.size === 'number' ? pageable.size : 10;
-    const qs = new URLSearchParams({ page: String(page), size: String(size) }).toString();
-    return `${endpoint}?${qs}`;
-};
-
 // ---- Students / Recruiters ----
 export const getStudentById = (id) => apiClientJson(`student/${id}`, { method: 'GET' });
 /**
@@ -20,6 +12,8 @@ export const getStudentMe = () =>
         method: 'GET',
         skipSessionClearOn403: true,
         skipAuthRedirect: true,
+        debugScenario: 'studentMe.load',
+        debugStage: 'card.load',
     });
 
 export const getRecruiterById = (id) => apiClientJson(`recruiter/${id}`, { method: 'GET' });
@@ -28,6 +22,8 @@ export const getRecruiterMe = () =>
         method: 'GET',
         skipSessionClearOn403: true,
         skipAuthRedirect: true,
+        debugScenario: 'recruiterMe.load',
+        debugStage: 'card.load',
     });
 
 // ---- Dictionaries / entities ----

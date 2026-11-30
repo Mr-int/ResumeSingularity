@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
-import { getStoredRole, getStoredUserId } from '../services/authApi.js';
+import { getStoredRole } from '../services/authApi.js';
+import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
@@ -26,6 +27,8 @@ import {
     namesById,
     payloadFromForm,
 } from './catalogFormat.js';
+import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
+import { resolveOwnResponse } from '../utils/release109Logic.js';
 import './catalog.css';
 
 const readyLabel = (value) => {
@@ -39,10 +42,12 @@ const RecruitmentRequestPage = () => {
     const role = getStoredRole();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
-    const userId = getStoredUserId();
+    const [cardId, setCardId] = useState(null);
+    const [cardReady, setCardReady] = useState(false);
     const [request, setRequest] = useState(null);
     const [form, setForm] = useState(null);
     const [responses, setResponses] = useState([]);
+    const [responsesLoaded, setResponsesLoaded] = useState(false);
     const [specialities, setSpecialities] = useState([]);
     const [cities, setCities] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -59,6 +64,7 @@ const RecruitmentRequestPage = () => {
         setLoading(true);
         setError('');
         setResponsesError('');
+        setResponsesLoaded(false);
 
         // Заявка — обязательный запрос, остальные данные не должны ломать страницу.
         const [requestResult, responseResult, specialityResult, cityResult] = await Promise.allSettled([
@@ -74,23 +80,47 @@ const RecruitmentRequestPage = () => {
             setRequest(null);
             setForm(null);
             setResponses([]);
+            setResponsesLoaded(false);
             setError(requestResult.reason?.message || 'Заявка не найдена');
             setLoading(false);
+            logDebug109(() => ({
+                scenario: 'requestPage.open',
+                stage: 'requestPage.request.result',
+                endpoint: 'recruitment-requests/{id}',
+                ok: false,
+                errorType: errorTypeOf(requestResult.reason),
+                ids: { requestId: id },
+                flags: { loading: false },
+            }));
             return;
         }
 
         const row = requestResult.value;
+        const responsesOk = responseResult.status === 'fulfilled';
         setRequest(row);
         setForm(formFromRequest(row));
-        setResponses(responseResult.status === 'fulfilled' ? responseResult.value || [] : []);
+        setResponses(responsesOk ? responseResult.value || [] : []);
+        setResponsesLoaded(responsesOk);
         setResponsesError(
-            responseResult.status === 'rejected'
-                ? 'Не удалось загрузить отклики. Обновите страницу, чтобы повторить.'
-                : '',
+            responsesOk ? '' : 'Не удалось загрузить отклики. Обновите страницу, чтобы повторить.',
         );
         setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
         setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
         setLoading(false);
+        logDebug109(() => ({
+            scenario: 'requestPage.open',
+            stage: 'requestPage.request.result',
+            endpoint: 'recruitment-requests/{id}',
+            ok: true,
+            ids: { requestId: id },
+            flags: {
+                loading: false,
+                responsesLoaded: responsesOk,
+                responsesCount: responsesOk ? (responseResult.value || []).length : 0,
+                hasResponse: responsesOk && (responseResult.value || []).length > 0,
+                status: row?.status || null,
+            },
+        }));
     }, [id]);
 
     useEffect(() => {
@@ -100,18 +130,104 @@ const RecruitmentRequestPage = () => {
         };
     }, [load]);
 
-    const canManage = isRecruiter && belongsToUser(request, userId);
+    useEffect(() => {
+        if (!isRecruiter && !isStudent) {
+            setCardId(null);
+            setCardReady(true);
+            return undefined;
+        }
+        let cancelled = false;
+        setCardReady(false);
+        const loadCard = isRecruiter ? getRecruiterMe() : getStudentMe();
+        loadCard
+            .then((card) => {
+                if (cancelled) return;
+                const next = card?.id;
+                setCardId(next == null || next === '' ? null : String(next));
+                setCardReady(true);
+                logDebug109(() => ({
+                    scenario: isRecruiter ? 'recruiterMe.load' : 'studentMe.load',
+                    stage: 'requestPage.card.load',
+                    ok: true,
+                    ids: { cardId: next },
+                    flags: { cardReady: true, cardIdKnown: next != null && next !== '' },
+                }));
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setCardId(null);
+                setCardReady(true);
+                logDebug109(() => ({
+                    scenario: isRecruiter ? 'recruiterMe.load' : 'studentMe.load',
+                    stage: 'requestPage.card.load',
+                    ok: false,
+                    errorType: errorTypeOf(err),
+                    flags: { cardReady: true, cardIdKnown: false },
+                }));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isRecruiter, isStudent]);
+
+    // Неизвестный владелец или неизвестная карточка не дают права управления.
+    const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
     const archived = request?.status === 'ARCHIVED';
     const open = request?.status === 'OPEN';
     const needed = Number(request?.studentCount) || 0;
     const accepted = responses.filter((row) => row?.status === 'ACCEPTED').length;
     const hasPlaces = accepted < needed;
 
-    // Отклик без studentId не считаем своим: иначе студент увидит чужой отклик
-    // как «Мой отклик» и не сможет отправить свой. Идентификаторы не выдумываем.
-    const ownResponse = isStudent && userId
-        ? responses.find((row) => row?.studentId != null && String(row.studentId) === String(userId)) || null
-        : null;
+    // Неизвестное состояние карточки/откликов не превращается в «отклика нет».
+    const ownResponseState = resolveOwnResponse({
+        responses,
+        responsesLoaded,
+        cardReady,
+        cardId: isStudent ? cardId : null,
+    });
+    const ownResponse = ownResponseState.response;
+    const ownResponseKnown = ownResponseState.state !== 'unknown';
+
+    useEffect(() => {
+        if (!cardReady || !request) return;
+        logDebug109(() => ({
+            scenario: 'requestPage.ownerDecision',
+            stage: 'requestPage.owner.check',
+            ok: true,
+            ids: {
+                requestId: id,
+                cardId,
+                recruiterId: request?.recruiterId,
+            },
+            flags: {
+                cardReady: true,
+                cardIdKnown: Boolean(cardId),
+                canManage,
+                decision: canManage ? 'manage' : 'readonly',
+            },
+        }));
+    }, [cardReady, cardId, canManage, request, id]);
+
+    useEffect(() => {
+        if (!isStudent || !cardReady) return;
+        logDebug109(() => ({
+            scenario: 'response.status',
+            stage: 'requestPage.ownResponse.check',
+            ok: true,
+            ids: {
+                cardId,
+                responseId: ownResponse?.id,
+                studentId: ownResponse?.studentId,
+            },
+            flags: {
+                ownResponseFound: Boolean(ownResponse),
+                responseStatus: ownResponse?.status || null,
+                cardIdKnown: Boolean(cardId),
+                responsesLoaded,
+                state: ownResponseState.state,
+            },
+        }));
+    }, [cardReady, cardId, ownResponse, responsesLoaded, ownResponseState.state, isStudent]);
 
     async function handleSave(event) {
         event.preventDefault();
@@ -138,8 +254,21 @@ const RecruitmentRequestPage = () => {
             await closeRecruitmentRequest(id);
             setNotice('Заявка закрыта. Уже принятые отклики остаются.');
             await load();
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.close.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
         } catch (err) {
             setError(err.message || 'Не удалось закрыть заявку');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.close.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
         } finally {
             setSaving(false);
         }
@@ -153,22 +282,50 @@ const RecruitmentRequestPage = () => {
             await archiveRecruitmentRequest(id);
             setNotice('Заявка в архиве');
             await load();
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.archive.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
         } catch (err) {
             setError(err.message || 'Не удалось отправить в архив');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.archive.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
         } finally {
             setSaving(false);
         }
     }
 
     async function handleRespond() {
-        if (!isStudent || ownResponse || !open) return;
+        if (!isStudent || !ownResponseKnown || ownResponse || !cardId || !open) return;
         setSaving(true);
         setNotice('');
         setError('');
+        logDebug109(() => ({
+            scenario: 'response.submit',
+            stage: 'requestPage.response.submit',
+            endpoint: 'recruitment-requests/{id}/responses',
+            ok: true,
+            ids: { requestId: id, cardId },
+            flags: { loading: true, ownResponseBefore: Boolean(ownResponse) },
+        }));
         try {
             await respondToRecruitment(id);
             setNotice('Отклик отправлен');
             await load();
+            logDebug109(() => ({
+                scenario: 'response.submit',
+                stage: 'requestPage.response.result',
+                ok: true,
+                ids: { requestId: id },
+                flags: { loading: false },
+            }));
         } catch (err) {
             if (err?.status === 409) {
                 setNotice('Отклик на эту заявку уже есть — статус обновлён');
@@ -176,6 +333,15 @@ const RecruitmentRequestPage = () => {
             } else {
                 setError(err.message || 'Не удалось откликнуться');
             }
+            logDebug109(() => ({
+                scenario: 'response.submit',
+                stage: 'requestPage.response.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                note: err?.status === 409 ? 'duplicate response' : undefined,
+                ids: { requestId: id },
+                flags: { loading: false },
+            }));
         } finally {
             setSaving(false);
         }
@@ -186,6 +352,13 @@ const RecruitmentRequestPage = () => {
         setBusyId(response.id);
         setNotice('');
         setError('');
+        logDebug109(() => ({
+            scenario: 'response.decision',
+            stage: accept ? 'response.accept.request' : 'response.reject.request',
+            ok: true,
+            ids: { requestId: id, responseId: response?.id },
+            flags: { loading: true, decision: accept ? 'accept' : 'reject' },
+        }));
         try {
             if (accept) {
                 await acceptRecruitmentResponse(id, response.id);
@@ -194,8 +367,23 @@ const RecruitmentRequestPage = () => {
             }
             setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
             await load();
+            logDebug109(() => ({
+                scenario: 'response.decision',
+                stage: accept ? 'response.accept.result' : 'response.reject.result',
+                ok: true,
+                ids: { requestId: id, responseId: response?.id },
+                flags: { loading: false },
+            }));
         } catch (err) {
             setError(err.message || 'Не удалось обновить отклик');
+            logDebug109(() => ({
+                scenario: 'response.decision',
+                stage: accept ? 'response.accept.result' : 'response.reject.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id, responseId: response?.id },
+                flags: { loading: false },
+            }));
         } finally {
             setBusyId(null);
         }
@@ -316,7 +504,28 @@ const RecruitmentRequestPage = () => {
                         {isStudent ? (
                             <section className="catalog__block">
                                 <h2 className="catalog__blockTitle">Мой отклик</h2>
-                                {ownResponse ? (
+                                {!cardReady ? (
+                                    <p className="catalog__meta">Загрузка отклика…</p>
+                                ) : !responsesLoaded ? (
+                                    <>
+                                        <p className="catalog__error" role="alert">
+                                            Не удалось проверить, отправлен ли отклик. Повторите загрузку.
+                                        </p>
+                                        <div className="catalog__formActions">
+                                            <button
+                                                type="button"
+                                                className="catalog__btn catalog__btn--ghost"
+                                                onClick={load}
+                                            >
+                                                Повторить
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : !cardId ? (
+                                    <p className="catalog__meta">
+                                        Не удалось определить карточку студента. Обновите страницу.
+                                    </p>
+                                ) : ownResponse ? (
                                     <p>
                                         <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
                                             {labelOf(RESPONSE_STATUS, ownResponse.status)}
