@@ -1,0 +1,164 @@
+/*
+ * Figma node: 11015:13739
+ * Visual scaffold only. Integrate tokens/fonts from the app instead of
+ * introducing global resets or changing typography outside this page.
+ */
+.my-requests-figma {
+  --mr-bg: #131313;
+  --mr-surface: #1e1d1d;
+  --mr-border: #41464b;
+  --mr-text: #ffffff;
+  --mr-muted: #b3b5b7;
+  --mr-pink: #ff59c2;
+  --mr-button-text: #2f2f2f;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 560px;
+  padding: 40px max(24px, calc((100% - 1200px) / 2) ) 64px;
+  color: var(--mr-text);
+  background: var(--mr-bg);
+  font-family: "Stratos", "StratosSkyeng", sans-serif;
+}
+
+.my-requests-figma *,
+.my-requests-figma *::before,
+.my-requests-figma *::after { box-sizing: border-box; }
+
+.my-requests-figma button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.my-requests-figma__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 94px;
+}
+
+.my-requests-figma__heading h1 {
+  margin: 0;
+  max-width: 500px;
+  color: var(--mr-text);
+  font-size: 48px;
+  font-weight: 400;
+  line-height: 1.12;
+}
+
+.my-requests-figma__create {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 32px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--mr-button-text);
+  font-family: "Sansation", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  transition: transform .18s ease, opacity .18s ease;
+}
+.my-requests-figma__create:hover { transform: translateY(-1px); }
+.my-requests-figma__create img { width: 22px; height: 22px; object-fit: contain; }
+
+.my-requests-figma__tabs {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--mr-border);
+}
+.my-requests-figma__tabs button {
+  display: inline-flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 8px 8px;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--mr-muted);
+  font-size: 16px;
+  letter-spacing: .02em;
+}
+.my-requests-figma__tabs button.is-active {
+  border-bottom-color: var(--mr-pink);
+  color: var(--mr-text);
+}
+.my-requests-figma__tabs img { width: 20px; height: 20px; object-fit: contain; }
+
+.my-requests-figma__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 40px;
+}
+.my-requests-figma__filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--mr-surface);
+}
+.my-requests-figma__filters button {
+  min-height: 32px;
+  padding: 2px 24px;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255,255,255,.8);
+  font-size: 14px;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.my-requests-figma__filters button.is-active {
+  background: #fff;
+  color: var(--mr-surface);
+}
+
+.my-requests-figma__sort {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 16px;
+  border-radius: 15px;
+  background: var(--mr-surface);
+  color: rgba(255,255,255,.8);
+  font-size: 14px;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.my-requests-figma__sort img { width: 19px; height: 19px; object-fit: contain; }
+.my-requests-figma__sort .my-requests-figma__sort-arrows { width: 13px; height: 6px; }
+
+.my-requests-figma__content { margin-top: 31px; min-width: 0; }
+
+@media (max-width: 900px) {
+  .my-requests-figma { padding: 32px 24px 48px; }
+  .my-requests-figma__heading h1 { font-size: clamp(32px, 5vw, 44px); }
+  .my-requests-figma__toolbar { align-items: flex-start; flex-direction: column; }
+  .my-requests-figma__filters { max-width: 100%; overflow-x: auto; }
+}
+@media (max-width: 560px) {
+  .my-requests-figma { padding: 24px 16px 40px; }
+  .my-requests-figma__heading { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .my-requests-figma__heading h1 { font-size: 32px; }
+  .my-requests-figma__create { min-height: 46px; }
+  .my-requests-figma__tabs { gap: 16px; }
+  .my-requests-figma__filters { width: 100%; }
+  .my-requests-figma__filters button { padding-inline: 16px; }
+  .my-requests-figma__sort { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-requests-figma__create { transition: none; }
+}
