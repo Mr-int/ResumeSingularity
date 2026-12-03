@@ -1764,7 +1764,7 @@ const ResumeCreator = () => {
     if (bootLoading) {
         return (
             <Layout>
-                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/profile')} />
+                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/account')} />
                 <div className="studentCreatorLayout__content">
                     <p style={{ color: '#8e8e93' }}>Загружаем резюме…</p>
                 </div>
@@ -1775,7 +1775,7 @@ const ResumeCreator = () => {
     if (bootError) {
         return (
             <Layout>
-                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/profile')} />
+                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/account')} />
                 <div className="studentCreatorLayout__content">
                     <p style={{ color: '#e74c3c', maxWidth: 520, textAlign: 'center' }}>{bootError}</p>
                 </div>
@@ -1979,7 +1979,7 @@ const ResumeCreator = () => {
                 resumeComplete={resumeComplete}
                 avatarSrc={photoPreview || undefined}
                 onMessagesClick={() => navigate('/chats')}
-                onAvatarClick={() => navigate('/profile')}
+                onAvatarClick={() => navigate('/account')}
             />
             <div className="studentCreatorLayout__content">
                 <div className="studentCreatorLayout__stage">

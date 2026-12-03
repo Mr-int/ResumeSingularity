@@ -16,6 +16,7 @@ import ProjectsPage from './pages/ProjectsPage.jsx';
 import ProjectPage from './pages/ProjectPage.jsx';
 import RecruitmentRequestsPage from './pages/RecruitmentRequestsPage.jsx';
 import RecruitmentRequestPage from './pages/RecruitmentRequestPage.jsx';
+import Account from './pages/Account.jsx';
 import { routerBasename } from './utils/appBase.js';
 import AnalyticsPageViews from './components/analytics/AnalyticsPageViews.jsx';
 
@@ -134,7 +135,11 @@ const AppRoutes = () => {
           <Route path='/resume/:id' element={<ProfileIdRedirect />} />
           <Route path='/studentsResume/:id' element={<ProfileIdRedirect />} />
           <Route path='/settings' element={<Navigate to="/profile" replace />} />
-          <Route path='/account' element={<Navigate to="/profile" replace />} />
+          <Route path='/account' element={
+            <ProtectedRoute>
+              <Account />
+            </ProtectedRoute>
+          } />
           <Route path='/chats' element={
             <ProtectedRoute>
               <Chats />

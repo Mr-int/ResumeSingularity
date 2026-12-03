@@ -3,14 +3,16 @@ import { Link } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
 import { getStoredRole } from '../services/authApi.js';
-import { getAllSpecialities } from '../services/studentApi.js';
+import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
+    createRecruitmentDraft,
     createRecruitmentRequest,
     filterRecruitmentRequests,
     listCatalogCities,
 } from '../services/recruitmentApi.js';
 import {
     REQUEST_STATUS,
+    draftPayloadFromForm,
     emptyRequestForm,
     labelOf,
     namesById,
@@ -21,6 +23,7 @@ import './catalog.css';
 const PAGE_SIZE = 20;
 const FILTERS = [
     { id: '', label: 'Все' },
+    { id: 'DRAFT', label: 'Черновики' },
     { id: 'OPEN', label: 'Открытые' },
     { id: 'CLOSED', label: 'Закрытые' },
     { id: 'ARCHIVED', label: 'Архив' },
@@ -35,6 +38,7 @@ const RecruitmentRequestsPage = () => {
     const [result, setResult] = useState(null);
     const [specialities, setSpecialities] = useState([]);
     const [cities, setCities] = useState([]);
+    const [skills, setSkills] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -51,7 +55,7 @@ const RecruitmentRequestsPage = () => {
         setError('');
 
         // Справочники необязательны: их недоступность не должна ломать список.
-        const [pageResult, specialityResult, cityResult] = await Promise.allSettled([
+        const [pageResult, specialityResult, cityResult, skillResult] = await Promise.allSettled([
             filterRecruitmentRequests({
                 status: isRecruiter ? status || undefined : 'OPEN',
                 page,
@@ -59,6 +63,7 @@ const RecruitmentRequestsPage = () => {
             }),
             getAllSpecialities(),
             listCatalogCities(),
+            getAllSkills(),
         ]);
 
         if (generation.current !== token) return;
@@ -72,9 +77,10 @@ const RecruitmentRequestsPage = () => {
 
         setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
         setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
+        setSkills(skillResult.status === 'fulfilled' ? skillResult.value || [] : []);
         setDictionaryWarning(
-            specialityResult.status === 'rejected' || cityResult.status === 'rejected'
-                ? 'Справочники специальностей и городов временно недоступны — часть полей формы может быть пустой.'
+            [specialityResult, cityResult, skillResult].some((item) => item.status === 'rejected')
+                ? 'Справочники специальностей, городов и навыков временно недоступны — часть полей формы может быть пустой.'
                 : '',
         );
         setLoading(false);
@@ -87,6 +93,18 @@ const RecruitmentRequestsPage = () => {
         };
     }, [load]);
 
+    async function afterSubmit(message, targetStatus) {
+        setNotice(message);
+        setForm(emptyRequestForm());
+        setCreating(false);
+        if (page === 0 && (!isRecruiter || !status || status === targetStatus)) {
+            await load();
+        } else {
+            setPage(0);
+            setStatus(isRecruiter ? targetStatus : '');
+        }
+    }
+
     async function handleCreate(event) {
         event.preventDefault();
         setNotice('');
@@ -94,17 +112,24 @@ const RecruitmentRequestsPage = () => {
         setSaving(true);
         try {
             await createRecruitmentRequest(payloadFromForm(form));
-            setForm(emptyRequestForm());
-            setCreating(false);
-            setNotice('Заявка создана');
-            if (page === 0 && (!isRecruiter || !status)) {
-                await load();
-            } else {
-                setPage(0);
-                setStatus('');
-            }
+            await afterSubmit('Заявка создана', 'OPEN');
         } catch (err) {
             setError(err.message || 'Не удалось создать заявку');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDraft(event) {
+        event.preventDefault();
+        setNotice('');
+        setError('');
+        setSaving(true);
+        try {
+            await createRecruitmentDraft(draftPayloadFromForm(form));
+            await afterSubmit('Черновик сохранён', 'DRAFT');
+        } catch (err) {
+            setError(err.message || 'Не удалось сохранить черновик');
         } finally {
             setSaving(false);
         }
@@ -122,7 +147,7 @@ const RecruitmentRequestsPage = () => {
                         <h1 className="catalog__title">{isRecruiter ? 'Мои заявки' : 'Заявки'}</h1>
                         <p className="catalog__lead">
                             {isRecruiter
-                                ? 'Заявки вашей компании: открытые, закрытые и архив.'
+                                ? 'Заявки вашей компании: черновики, открытые, закрытые и архив.'
                                 : isStudent
                                     ? 'Открытые заявки, на которые можно откликнуться.'
                                     : 'Открытые заявки.'}
@@ -145,7 +170,7 @@ const RecruitmentRequestsPage = () => {
 
                 {isRecruiter && creating ? (
                     <section className="catalog__block">
-                        <h2 className="catalog__blockTitle">Новая заявка</h2>
+                        <h2 className="catalog__blockTitle">Новая заявка или черновик</h2>
                         {dictionaryWarning ? <p className="catalog__note">{dictionaryWarning}</p> : null}
                         <form onSubmit={handleCreate}>
                             <RecruitmentRequestForm
@@ -153,11 +178,20 @@ const RecruitmentRequestsPage = () => {
                                 onChange={setForm}
                                 specialities={specialities}
                                 cities={cities}
+                                skills={skills}
                                 disabled={saving}
                             />
                             <div className="catalog__formActions">
                                 <button type="submit" className="catalog__btn" disabled={saving}>
                                     {saving ? 'Создание…' : 'Создать'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="catalog__btn catalog__btn--ghost"
+                                    disabled={saving}
+                                    onClick={handleDraft}
+                                >
+                                    Сохранить черновик
                                 </button>
                             </div>
                         </form>

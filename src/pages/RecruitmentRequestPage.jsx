@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
-import { getStoredRole, getStoredUserId } from '../services/authApi.js';
-import { getAllSpecialities } from '../services/studentApi.js';
+import { getStoredRole } from '../services/authApi.js';
+import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
+import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
     archiveRecruitmentRequest,
@@ -11,21 +12,28 @@ import {
     getRecruitmentRequest,
     listCatalogCities,
     listRecruitmentResponses,
+    publishRecruitmentDraft,
     rejectRecruitmentResponse,
     respondToRecruitment,
     updateRecruitmentRequest,
 } from '../services/recruitmentApi.js';
 import {
     COOPERATION_FORMAT,
+    ENGAGEMENT,
+    PAPERWORK,
     REQUEST_STATUS,
     RESPONSE_STATUS,
+    WEEKLY_LOAD,
     belongsToUser,
+    draftPayloadFromForm,
     formFromRequest,
     formatWhen,
     labelOf,
     namesById,
     payloadFromForm,
 } from './catalogFormat.js';
+import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
+import { resolveOwnResponse } from '../utils/release109Logic.js';
 import './catalog.css';
 
 const readyLabel = (value) => {
@@ -39,12 +47,15 @@ const RecruitmentRequestPage = () => {
     const role = getStoredRole();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
-    const userId = getStoredUserId();
+    const [cardId, setCardId] = useState(null);
+    const [cardReady, setCardReady] = useState(false);
     const [request, setRequest] = useState(null);
     const [form, setForm] = useState(null);
     const [responses, setResponses] = useState([]);
+    const [responsesLoaded, setResponsesLoaded] = useState(false);
     const [specialities, setSpecialities] = useState([]);
     const [cities, setCities] = useState([]);
+    const [skills, setSkills] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [responsesError, setResponsesError] = useState('');
@@ -59,13 +70,15 @@ const RecruitmentRequestPage = () => {
         setLoading(true);
         setError('');
         setResponsesError('');
+        setResponsesLoaded(false);
 
         // Заявка — обязательный запрос, остальные данные не должны ломать страницу.
-        const [requestResult, responseResult, specialityResult, cityResult] = await Promise.allSettled([
+        const [requestResult, responseResult, specialityResult, cityResult, skillResult] = await Promise.allSettled([
             getRecruitmentRequest(id),
             listRecruitmentResponses(id, { skipAuthRedirect: true, skipSessionClearOn403: true }),
             getAllSpecialities(),
             listCatalogCities(),
+            getAllSkills(),
         ]);
 
         if (generation.current !== token) return;
@@ -74,23 +87,48 @@ const RecruitmentRequestPage = () => {
             setRequest(null);
             setForm(null);
             setResponses([]);
+            setResponsesLoaded(false);
             setError(requestResult.reason?.message || 'Заявка не найдена');
             setLoading(false);
+            logDebug109(() => ({
+                scenario: 'requestPage.open',
+                stage: 'requestPage.request.result',
+                endpoint: 'recruitment-requests/{id}',
+                ok: false,
+                errorType: errorTypeOf(requestResult.reason),
+                ids: { requestId: id },
+                flags: { loading: false },
+            }));
             return;
         }
 
         const row = requestResult.value;
+        const responsesOk = responseResult.status === 'fulfilled';
         setRequest(row);
         setForm(formFromRequest(row));
-        setResponses(responseResult.status === 'fulfilled' ? responseResult.value || [] : []);
+        setResponses(responsesOk ? responseResult.value || [] : []);
+        setResponsesLoaded(responsesOk);
         setResponsesError(
-            responseResult.status === 'rejected'
-                ? 'Не удалось загрузить отклики. Обновите страницу, чтобы повторить.'
-                : '',
+            responsesOk ? '' : 'Не удалось загрузить отклики. Обновите страницу, чтобы повторить.',
         );
         setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
         setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
+        setSkills(skillResult.status === 'fulfilled' ? skillResult.value || [] : []);
         setLoading(false);
+        logDebug109(() => ({
+            scenario: 'requestPage.open',
+            stage: 'requestPage.request.result',
+            endpoint: 'recruitment-requests/{id}',
+            ok: true,
+            ids: { requestId: id },
+            flags: {
+                loading: false,
+                responsesLoaded: responsesOk,
+                responsesCount: responsesOk ? (responseResult.value || []).length : 0,
+                hasResponse: responsesOk && (responseResult.value || []).length > 0,
+                status: row?.status || null,
+            },
+        }));
     }, [id]);
 
     useEffect(() => {
@@ -100,17 +138,105 @@ const RecruitmentRequestPage = () => {
         };
     }, [load]);
 
-    const canManage = isRecruiter && belongsToUser(request, userId);
+    useEffect(() => {
+        if (!isRecruiter && !isStudent) {
+            setCardId(null);
+            setCardReady(true);
+            return undefined;
+        }
+        let cancelled = false;
+        setCardReady(false);
+        const loadCard = isRecruiter ? getRecruiterMe() : getStudentMe();
+        loadCard
+            .then((card) => {
+                if (cancelled) return;
+                const next = card?.id;
+                setCardId(next == null || next === '' ? null : String(next));
+                setCardReady(true);
+                logDebug109(() => ({
+                    scenario: isRecruiter ? 'recruiterMe.load' : 'studentMe.load',
+                    stage: 'requestPage.card.load',
+                    ok: true,
+                    ids: { cardId: next },
+                    flags: { cardReady: true, cardIdKnown: next != null && next !== '' },
+                }));
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setCardId(null);
+                setCardReady(true);
+                logDebug109(() => ({
+                    scenario: isRecruiter ? 'recruiterMe.load' : 'studentMe.load',
+                    stage: 'requestPage.card.load',
+                    ok: false,
+                    errorType: errorTypeOf(err),
+                    flags: { cardReady: true, cardIdKnown: false },
+                }));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isRecruiter, isStudent]);
+
+    // Неизвестный владелец или неизвестная карточка не дают права управления.
+    const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
+    const draft = request?.status === 'DRAFT';
     const archived = request?.status === 'ARCHIVED';
     const open = request?.status === 'OPEN';
     const needed = Number(request?.studentCount) || 0;
     const accepted = responses.filter((row) => row?.status === 'ACCEPTED').length;
     const hasPlaces = accepted < needed;
 
-    const ownResponse = isStudent && responses.length
-        ? responses.find((row) => row?.studentId != null && String(row.studentId) === String(userId))
-            || (responses.length === 1 && responses[0]?.studentId == null ? responses[0] : null)
-        : null;
+    // Неизвестное состояние карточки/откликов не превращается в «отклика нет».
+    const ownResponseState = resolveOwnResponse({
+        responses,
+        responsesLoaded,
+        cardReady,
+        cardId: isStudent ? cardId : null,
+    });
+    const ownResponse = ownResponseState.response;
+    const ownResponseKnown = ownResponseState.state !== 'unknown';
+
+    useEffect(() => {
+        if (!cardReady || !request) return;
+        logDebug109(() => ({
+            scenario: 'requestPage.ownerDecision',
+            stage: 'requestPage.owner.check',
+            ok: true,
+            ids: {
+                requestId: id,
+                cardId,
+                recruiterId: request?.recruiterId,
+            },
+            flags: {
+                cardReady: true,
+                cardIdKnown: Boolean(cardId),
+                canManage,
+                decision: canManage ? 'manage' : 'readonly',
+            },
+        }));
+    }, [cardReady, cardId, canManage, request, id]);
+
+    useEffect(() => {
+        if (!isStudent || !cardReady) return;
+        logDebug109(() => ({
+            scenario: 'response.status',
+            stage: 'requestPage.ownResponse.check',
+            ok: true,
+            ids: {
+                cardId,
+                responseId: ownResponse?.id,
+                studentId: ownResponse?.studentId,
+            },
+            flags: {
+                ownResponseFound: Boolean(ownResponse),
+                responseStatus: ownResponse?.status || null,
+                cardIdKnown: Boolean(cardId),
+                responsesLoaded,
+                state: ownResponseState.state,
+            },
+        }));
+    }, [cardReady, cardId, ownResponse, responsesLoaded, ownResponseState.state, isStudent]);
 
     async function handleSave(event) {
         event.preventDefault();
@@ -118,12 +244,47 @@ const RecruitmentRequestPage = () => {
         setNotice('');
         setError('');
         try {
-            const saved = await updateRecruitmentRequest(id, payloadFromForm(form));
+            const payload = draft ? draftPayloadFromForm(form) : payloadFromForm(form);
+            const saved = await updateRecruitmentRequest(id, payload);
             setRequest(saved);
             setForm(formFromRequest(saved));
-            setNotice('Заявка сохранена');
+            setNotice(draft ? 'Черновик сохранён' : 'Заявка сохранена');
         } catch (err) {
             setError(err.message || 'Не удалось сохранить');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handlePublish() {
+        if (!canManage || !draft) return;
+        setSaving(true);
+        setNotice('');
+        setError('');
+        let draftSaved = false;
+        try {
+            // Публикуем актуальную форму: сервер проверяет сохранённые поля черновика.
+            await updateRecruitmentRequest(id, draftPayloadFromForm(form));
+            draftSaved = true;
+            await publishRecruitmentDraft(id);
+            await load();
+            setNotice('Заявка опубликована');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.publish.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
+        } catch (err) {
+            if (draftSaved) await load();
+            setError(err.message || 'Не удалось опубликовать черновик');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.publish.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
         } finally {
             setSaving(false);
         }
@@ -137,8 +298,21 @@ const RecruitmentRequestPage = () => {
             await closeRecruitmentRequest(id);
             setNotice('Заявка закрыта. Уже принятые отклики остаются.');
             await load();
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.close.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
         } catch (err) {
             setError(err.message || 'Не удалось закрыть заявку');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.close.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
         } finally {
             setSaving(false);
         }
@@ -152,22 +326,50 @@ const RecruitmentRequestPage = () => {
             await archiveRecruitmentRequest(id);
             setNotice('Заявка в архиве');
             await load();
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.archive.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
         } catch (err) {
             setError(err.message || 'Не удалось отправить в архив');
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.archive.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
         } finally {
             setSaving(false);
         }
     }
 
     async function handleRespond() {
-        if (!isStudent || ownResponse || !open) return;
+        if (!isStudent || !ownResponseKnown || ownResponse || !cardId || !open) return;
         setSaving(true);
         setNotice('');
         setError('');
+        logDebug109(() => ({
+            scenario: 'response.submit',
+            stage: 'requestPage.response.submit',
+            endpoint: 'recruitment-requests/{id}/responses',
+            ok: true,
+            ids: { requestId: id, cardId },
+            flags: { loading: true, ownResponseBefore: Boolean(ownResponse) },
+        }));
         try {
             await respondToRecruitment(id);
             setNotice('Отклик отправлен');
             await load();
+            logDebug109(() => ({
+                scenario: 'response.submit',
+                stage: 'requestPage.response.result',
+                ok: true,
+                ids: { requestId: id },
+                flags: { loading: false },
+            }));
         } catch (err) {
             if (err?.status === 409) {
                 setNotice('Отклик на эту заявку уже есть — статус обновлён');
@@ -175,6 +377,15 @@ const RecruitmentRequestPage = () => {
             } else {
                 setError(err.message || 'Не удалось откликнуться');
             }
+            logDebug109(() => ({
+                scenario: 'response.submit',
+                stage: 'requestPage.response.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                note: err?.status === 409 ? 'duplicate response' : undefined,
+                ids: { requestId: id },
+                flags: { loading: false },
+            }));
         } finally {
             setSaving(false);
         }
@@ -185,6 +396,13 @@ const RecruitmentRequestPage = () => {
         setBusyId(response.id);
         setNotice('');
         setError('');
+        logDebug109(() => ({
+            scenario: 'response.decision',
+            stage: accept ? 'response.accept.request' : 'response.reject.request',
+            ok: true,
+            ids: { requestId: id, responseId: response?.id },
+            flags: { loading: true, decision: accept ? 'accept' : 'reject' },
+        }));
         try {
             if (accept) {
                 await acceptRecruitmentResponse(id, response.id);
@@ -193,8 +411,23 @@ const RecruitmentRequestPage = () => {
             }
             setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
             await load();
+            logDebug109(() => ({
+                scenario: 'response.decision',
+                stage: accept ? 'response.accept.result' : 'response.reject.result',
+                ok: true,
+                ids: { requestId: id, responseId: response?.id },
+                flags: { loading: false },
+            }));
         } catch (err) {
             setError(err.message || 'Не удалось обновить отклик');
+            logDebug109(() => ({
+                scenario: 'response.decision',
+                stage: accept ? 'response.accept.result' : 'response.reject.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id, responseId: response?.id },
+                flags: { loading: false },
+            }));
         } finally {
             setBusyId(null);
         }
@@ -227,6 +460,16 @@ const RecruitmentRequestPage = () => {
                             </div>
                             {canManage && !archived ? (
                                 <div className="catalog__actions">
+                                    {draft ? (
+                                        <button
+                                            type="button"
+                                            className="catalog__btn"
+                                            disabled={saving}
+                                            onClick={handlePublish}
+                                        >
+                                            Опубликовать
+                                        </button>
+                                    ) : null}
                                     {open ? (
                                         <button
                                             type="button"
@@ -237,7 +480,7 @@ const RecruitmentRequestPage = () => {
                                             Закрыть
                                         </button>
                                     ) : null}
-                                    {open || request.status === 'CLOSED' ? (
+                                    {!draft && (open || request.status === 'CLOSED') ? (
                                         <button
                                             type="button"
                                             className="catalog__btn catalog__btn--quiet"
@@ -284,6 +527,36 @@ const RecruitmentRequestPage = () => {
                                     <dt className="catalog__factLabel">Специальности</dt>
                                     <dd className="catalog__factValue">{namesById(request.specialityIds, specialities)}</dd>
                                 </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Навыки</dt>
+                                    <dd className="catalog__factValue">{namesById(request.skillIds, skills)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Оплата</dt>
+                                    <dd className="catalog__factValue">
+                                        {request.paid === true ? 'Оплачивается' : 'Не оплачивается'}
+                                    </dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Зарплата</dt>
+                                    <dd className="catalog__factValue">
+                                        {request.paid === true && request.salary != null
+                                            ? `${request.salary} ₽`
+                                            : '—'}
+                                    </dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Оформление</dt>
+                                    <dd className="catalog__factValue">{labelOf(PAPERWORK, request.paperwork)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Занятость</dt>
+                                    <dd className="catalog__factValue">{labelOf(ENGAGEMENT, request.engagement)}</dd>
+                                </div>
+                                <div className="catalog__fact">
+                                    <dt className="catalog__factLabel">Нагрузка в неделю</dt>
+                                    <dd className="catalog__factValue">{labelOf(WEEKLY_LOAD, request.weeklyLoad)}</dd>
+                                </div>
                             </dl>
                         </section>
 
@@ -315,7 +588,28 @@ const RecruitmentRequestPage = () => {
                         {isStudent ? (
                             <section className="catalog__block">
                                 <h2 className="catalog__blockTitle">Мой отклик</h2>
-                                {ownResponse ? (
+                                {!cardReady ? (
+                                    <p className="catalog__meta">Загрузка отклика…</p>
+                                ) : !responsesLoaded ? (
+                                    <>
+                                        <p className="catalog__error" role="alert">
+                                            Не удалось проверить, отправлен ли отклик. Повторите загрузку.
+                                        </p>
+                                        <div className="catalog__formActions">
+                                            <button
+                                                type="button"
+                                                className="catalog__btn catalog__btn--ghost"
+                                                onClick={load}
+                                            >
+                                                Повторить
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : !cardId ? (
+                                    <p className="catalog__meta">
+                                        Не удалось определить карточку студента. Обновите страницу.
+                                    </p>
+                                ) : ownResponse ? (
                                     <p>
                                         <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
                                             {labelOf(RESPONSE_STATUS, ownResponse.status)}
@@ -343,19 +637,34 @@ const RecruitmentRequestPage = () => {
 
                         {canManage && !archived && form ? (
                             <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Редактирование</h2>
+                                <h2 className="catalog__blockTitle">
+                                    {draft ? 'Черновик — можно сохранить неполным' : 'Редактирование'}
+                                </h2>
                                 <form onSubmit={handleSave}>
                                     <RecruitmentRequestForm
                                         form={form}
                                         onChange={setForm}
                                         specialities={specialities}
                                         cities={cities}
+                                        skills={skills}
                                         disabled={saving}
                                     />
                                     <div className="catalog__formActions">
                                         <button type="submit" className="catalog__btn" disabled={saving}>
-                                            {saving ? 'Сохранение…' : 'Сохранить'}
+                                            {saving
+                                                ? 'Сохранение…'
+                                                : draft ? 'Сохранить черновик' : 'Сохранить'}
                                         </button>
+                                        {draft ? (
+                                            <button
+                                                type="button"
+                                                className="catalog__btn catalog__btn--ghost"
+                                                disabled={saving}
+                                                onClick={handlePublish}
+                                            >
+                                                Сохранить и опубликовать
+                                            </button>
+                                        ) : null}
                                     </div>
                                 </form>
                             </section>
@@ -383,7 +692,12 @@ const RecruitmentRequestPage = () => {
                                                 <li key={row?.id || name} className="catalog__response">
                                                     <div>
                                                         {row?.studentId ? (
-                                                            <Link className="catalog__responseName" to={`/profile/${row.studentId}`}>{name}</Link>
+                                                            <Link
+                                                                className="catalog__responseName"
+                                                                to={`/profile/${encodeURIComponent(String(row.studentId))}`}
+                                                            >
+                                                                {name}
+                                                            </Link>
                                                         ) : (
                                                             <p className="catalog__personName">{name}</p>
                                                         )}

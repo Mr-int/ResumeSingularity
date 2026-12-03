@@ -16,7 +16,7 @@ const normalizePage = (data, page, size) => ({
     totalPages: Number.isFinite(data?.totalPages) ? data.totalPages : 0,
 });
 
-const ALLOWED_STATUSES = ['OPEN', 'CLOSED', 'ARCHIVED'];
+const ALLOWED_STATUSES = ['DRAFT', 'OPEN', 'CLOSED', 'ARCHIVED'];
 
 export const filterRecruitmentRequests = async (
     { status, page = 0, size = 20, signal } = {},
@@ -36,6 +36,8 @@ export const getRecruitmentRequest = (id, options = {}) =>
     apiClientJson(`recruitment-requests/${pathId(id)}`, {
         method: 'GET',
         signal: options.signal,
+        debugScenario: 'requestPage.open',
+        debugStage: 'request.fetch',
     });
 
 export const createRecruitmentRequest = (body) =>
@@ -44,17 +46,42 @@ export const createRecruitmentRequest = (body) =>
         body: JSON.stringify(body),
     });
 
+/** POST /recruitment-requests/drafts — неполные данные допустимы. */
+export const createRecruitmentDraft = (body) =>
+    apiClientJson('recruitment-requests/drafts', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        debugScenario: 'request.manage',
+        debugStage: 'request.draft.create',
+    });
+
 export const updateRecruitmentRequest = (id, body) =>
     apiClientJson(`recruitment-requests/${pathId(id)}`, {
         method: 'PUT',
         body: JSON.stringify(body),
     });
 
+/** POST /recruitment-requests/{id}/publish — только из DRAFT. */
+export const publishRecruitmentDraft = (id) =>
+    apiClientJson(`recruitment-requests/${pathId(id)}/publish`, {
+        method: 'POST',
+        debugScenario: 'request.manage',
+        debugStage: 'request.publish',
+    });
+
 export const closeRecruitmentRequest = (id) =>
-    apiClientJson(`recruitment-requests/${pathId(id)}/close`, { method: 'POST' });
+    apiClientJson(`recruitment-requests/${pathId(id)}/close`, {
+        method: 'POST',
+        debugScenario: 'request.manage',
+        debugStage: 'request.close',
+    });
 
 export const archiveRecruitmentRequest = (id) =>
-    apiClientJson(`recruitment-requests/${pathId(id)}/archive`, { method: 'POST' });
+    apiClientJson(`recruitment-requests/${pathId(id)}/archive`, {
+        method: 'POST',
+        debugScenario: 'request.manage',
+        debugStage: 'request.archive',
+    });
 
 export const listRecruitmentResponses = async (id, options = {}) => {
     const data = await apiClientJson(`recruitment-requests/${pathId(id)}/responses`, {
@@ -62,6 +89,8 @@ export const listRecruitmentResponses = async (id, options = {}) => {
         signal: options.signal,
         skipAuthRedirect: options.skipAuthRedirect === true,
         skipSessionClearOn403: options.skipSessionClearOn403 === true,
+        debugScenario: 'response.status',
+        debugStage: 'responses.fetch',
     });
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.data)) return data.data;
@@ -70,18 +99,30 @@ export const listRecruitmentResponses = async (id, options = {}) => {
 };
 
 export const respondToRecruitment = (id) =>
-    apiClientJson(`recruitment-requests/${pathId(id)}/responses`, { method: 'POST' });
+    apiClientJson(`recruitment-requests/${pathId(id)}/responses`, {
+        method: 'POST',
+        debugScenario: 'response.submit',
+        debugStage: 'response.post',
+    });
 
 export const acceptRecruitmentResponse = (id, responseId) =>
     apiClientJson(
         `recruitment-requests/${pathId(id)}/responses/${pathId(responseId)}/accept`,
-        { method: 'POST' },
+        {
+            method: 'POST',
+            debugScenario: 'response.decision',
+            debugStage: 'response.accept',
+        },
     );
 
 export const rejectRecruitmentResponse = (id, responseId) =>
     apiClientJson(
         `recruitment-requests/${pathId(id)}/responses/${pathId(responseId)}/reject`,
-        { method: 'POST' },
+        {
+            method: 'POST',
+            debugScenario: 'response.decision',
+            debugStage: 'response.reject',
+        },
     );
 
 export const listCatalogCities = async (options = {}) => {

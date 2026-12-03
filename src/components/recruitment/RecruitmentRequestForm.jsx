@@ -1,5 +1,10 @@
 import { useId } from 'react';
-import { COOPERATION_FORMAT } from '../../pages/catalogFormat.js';
+import {
+    COOPERATION_FORMAT,
+    ENGAGEMENT,
+    PAPERWORK,
+    WEEKLY_LOAD,
+} from '../../pages/catalogFormat.js';
 
 function toggleId(ids, id) {
     const value = Number(id);
@@ -14,6 +19,7 @@ const RecruitmentRequestForm = ({
     onChange,
     specialities = [],
     cities = [],
+    skills = [],
     disabled = false,
 }) => {
     const base = useId();
@@ -49,9 +55,24 @@ const RecruitmentRequestForm = ({
 
     const selectedSpecialities = Array.isArray(form.specialityIds) ? form.specialityIds.map(Number) : [];
     const selectedCities = Array.isArray(form.cityIds) ? form.cityIds.map(Number) : [];
+    const selectedSkills = Array.isArray(form.skillIds) ? form.skillIds.map(Number) : [];
+    const paid = form.paid === true;
 
     return (
         <div className="catalog__form">
+            <div className="catalog__field">
+                <label className="catalog__fieldLabel" htmlFor={fieldId('company')}>
+                    Название компании (если заявку создаёт админ)
+                </label>
+                <input
+                    id={fieldId('company')}
+                    type="text"
+                    maxLength={255}
+                    disabled={disabled}
+                    value={form.companyName ?? ''}
+                    onChange={(event) => set({ companyName: event.target.value })}
+                />
+            </div>
             <div className="catalog__field">
                 <label className="catalog__fieldLabel" htmlFor={fieldId('tasks')}>Задачи *</label>
                 <textarea
@@ -130,6 +151,83 @@ const RecruitmentRequestForm = ({
 
             {checkGroup('speciality', 'Специальности *', specialities, selectedSpecialities)}
             {checkGroup('city', 'Города *', cities, selectedCities)}
+            {checkGroup('skill', 'Навыки', skills, selectedSkills)}
+
+            <div className="catalog__split">
+                <div className="catalog__field">
+                    <span className="catalog__fieldLabel" id={fieldId('pay')}>Оплата</span>
+                    <label className="catalog__check" htmlFor={fieldId('paid')}>
+                        <input
+                            id={fieldId('paid')}
+                            type="checkbox"
+                            disabled={disabled}
+                            checked={paid}
+                            onChange={(event) => set({
+                                paid: event.target.checked,
+                                salary: event.target.checked ? form.salary : '',
+                            })}
+                        />
+                        Оплачивается
+                    </label>
+                </div>
+                <div className="catalog__field">
+                    <label className="catalog__fieldLabel" htmlFor={fieldId('salary')}>Зарплата, ₽</label>
+                    <input
+                        id={fieldId('salary')}
+                        type="number"
+                        min="0"
+                        step="1"
+                        disabled={disabled || !paid}
+                        value={form.salary ?? ''}
+                        onChange={(event) => set({ salary: event.target.value })}
+                    />
+                </div>
+            </div>
+
+            <div className="catalog__split">
+                <div className="catalog__field">
+                    <label className="catalog__fieldLabel" htmlFor={fieldId('paperwork')}>Оформление</label>
+                    <select
+                        id={fieldId('paperwork')}
+                        disabled={disabled}
+                        value={form.paperwork ?? ''}
+                        onChange={(event) => set({ paperwork: event.target.value })}
+                    >
+                        <option value="">Не указано</option>
+                        {Object.entries(PAPERWORK).map(([id, label]) => (
+                            <option key={id} value={id}>{label}</option>
+                        ))}
+                    </select>
+                </div>
+                <div className="catalog__field">
+                    <label className="catalog__fieldLabel" htmlFor={fieldId('engagement')}>Занятость</label>
+                    <select
+                        id={fieldId('engagement')}
+                        disabled={disabled}
+                        value={form.engagement ?? ''}
+                        onChange={(event) => set({ engagement: event.target.value })}
+                    >
+                        <option value="">Любая</option>
+                        {Object.entries(ENGAGEMENT).map(([id, label]) => (
+                            <option key={id} value={id}>{label}</option>
+                        ))}
+                    </select>
+                </div>
+                <div className="catalog__field">
+                    <label className="catalog__fieldLabel" htmlFor={fieldId('weeklyLoad')}>Нагрузка в неделю</label>
+                    <select
+                        id={fieldId('weeklyLoad')}
+                        disabled={disabled}
+                        value={form.weeklyLoad ?? ''}
+                        onChange={(event) => set({ weeklyLoad: event.target.value })}
+                    >
+                        <option value="">Не указано</option>
+                        {Object.entries(WEEKLY_LOAD).map(([id, label]) => (
+                            <option key={id} value={id}>{label}</option>
+                        ))}
+                    </select>
+                </div>
+            </div>
 
             <div className="catalog__field">
                 <label className="catalog__fieldLabel" htmlFor={fieldId('schedule')}>Сроки работы</label>
