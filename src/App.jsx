@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType,
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CareerCenter from './pages/CareerCenter.jsx';
 import EmployerLanding from './pages/EmployerLanding.jsx';
+import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
 import { getStoredRole, isAuthenticated } from './services/authApi.js';
 import Students from "./pages/Students.jsx";
 import Resume from "./pages/Resume.jsx";
@@ -32,7 +33,8 @@ const ProfileIdRedirect = () => {
 };
 
 /**
- * `/` — лендинг работодателя для гостя и рекрутера, центр карьеры для студента.
+ * `/` — новый лендинг для гостя, лендинг с рабочим header для рекрутера,
+ * центр карьеры для студента.
  * `/#projects` — старая ссылка: корректный редирект на новый каталог.
  */
 const CareerOrLegacyHome = () => {
@@ -40,10 +42,13 @@ const CareerOrLegacyHome = () => {
   if (hash === '#projects') {
     return <Navigate to="/projects" replace />;
   }
-  if (isAuthenticated() && getStoredRole() === 'STUDENT') {
-    return <CareerCenter />;
+  if (isAuthenticated()) {
+    if (getStoredRole() === 'STUDENT') {
+      return <CareerCenter />;
+    }
+    return <EmployerLanding />;
   }
-  return <EmployerLanding />;
+  return <EmbeddedLanding />;
 };
 
 /** Якоря и «Назад»/«Вперёд» браузера не трогаем: там своя позиция прокрутки. */

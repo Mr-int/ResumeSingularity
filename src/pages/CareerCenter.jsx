@@ -73,8 +73,8 @@ const CareerVideo = () => {
 };
 
 /**
- * Новая заглушка «Центр карьеры».
- * Старый лендинг — pages/Home.jsx (не удалять; используется для /#projects).
+ * «Центр карьеры» для авторизованного студента.
+ * Гостевой лендинг — pages/EmbeddedLanding.jsx, лендинг работодателя — pages/EmployerLanding.jsx.
  */
 const CareerCenter = () => {
     const navigate = useNavigate();

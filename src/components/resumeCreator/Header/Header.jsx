@@ -20,6 +20,7 @@ import { hasStudentProfilePhoto } from '../../../utils/hasStudentProfilePhoto.js
 
 const NAV_DEFS = [
     { id: 'career', label: 'Центр карьеры', path: '/' },
+    { id: 'students', label: 'Студенты', path: '/students', recruiterOnly: true },
     { id: 'projects', label: 'Проекты', path: '/projects' },
     { id: 'requests', label: 'Заявки', path: '/recruitment-requests', authOnly: true },
     { id: 'resume', label: 'Резюме', path: '/profile' },
@@ -33,6 +34,7 @@ const navIdFromLocation = (pathname, hash) => {
     // Создание / редактирование — ни один пункт не активен
     if (pathname.startsWith('/resume/create') || pathname.startsWith('/plug')) return null;
 
+    if (pathname === '/students') return 'students';
     if (pathname === '/projects' || pathname.startsWith('/projects/')) return 'projects';
     if (pathname === '/recruitment-requests' || pathname.startsWith('/recruitment-requests/')) return 'requests';
     if (pathname === '/' && hash === '#projects') return 'projects';
@@ -233,8 +235,12 @@ const Header = ({
         return source
             .filter((item) => {
                 if (item.authOnly && !isAuthed) return false;
+                // «Студенты» — раздел партнёра, остальным ролям не показываем
+                if (item.recruiterOnly && !isRecruiter) return false;
                 // «Вакансии» — студенческий раздел: партнёру не показываем
                 if (item.studentOnly && isRecruiter) return false;
+                // Партнёру профиль доступен из меню аватара, а не из основной навигации
+                if (item.id === 'resume' && isRecruiter) return false;
                 return true;
             })
             .map((item) => {
@@ -245,11 +251,10 @@ const Header = ({
                     : Boolean(item.disabled);
 
                 let label = item.label;
-                // Только для партнёра: на лендинге и внутренних страницах один и тот же пункт «Главная».
+                // Только для партнёра: на лендинге и внутренних страницах один и тот же пункт «Центр работодателя».
                 // Студенческий Header сохраняет прежние подписи и пункты.
-                if (isRecruiter && item.id === 'career') label = 'Главная';
+                if (isRecruiter && item.id === 'career') label = 'Центр работодателя';
                 if (isRecruiter && item.id === 'requests') label = 'Мои заявки';
-                if (isRecruiter && item.id === 'resume') label = 'Профиль';
 
                 return {
                     ...item,
@@ -272,6 +277,11 @@ const Header = ({
     const defaultNavigate = (item) => {
         if (item.id === 'career') {
             navigate('/');
+            return;
+        }
+
+        if (item.id === 'students') {
+            goAuthed('/students');
             return;
         }
 
@@ -330,17 +340,19 @@ const Header = ({
         setAvatarExpanded(false);
 
         if (actionId === 'account') {
+            // У партнёра «Профиль» убран из основной навигации — ведём в тот же
+            // существующий раздел профиля через меню аватара.
+            if (isRecruiter) {
+                goAuthed('/profile');
+                return;
+            }
+
             if (onAvatarClick) {
                 onAvatarClick();
                 return;
             }
 
             goAuthed('/account');
-            return;
-        }
-
-        if (actionId === 'students') {
-            navigate('/students');
             return;
         }
 
@@ -399,7 +411,6 @@ const Header = ({
                                 firstName={profileUser.firstName}
                                 lastName={profileUser.lastName}
                                 roleLabel={profileUser.roleLabel}
-                                isRecruiter={isRecruiter || profileUser.roleLabel === 'Партнер'}
                             />
                         </>
                     ) : (
