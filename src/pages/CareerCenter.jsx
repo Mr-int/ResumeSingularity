@@ -74,7 +74,7 @@ const CareerVideo = () => {
 
 /**
  * «Центр карьеры» для авторизованного студента.
- * Гостевой лендинг — pages/EmbeddedLanding.jsx, лендинг работодателя — pages/EmployerLanding.jsx.
+ * Гостевой лендинг и лендинг работодателя — pages/EmbeddedLanding.jsx.
  */
 const CareerCenter = () => {
     const navigate = useNavigate();

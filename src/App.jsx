@@ -1,7 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType, useParams, Navigate } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CareerCenter from './pages/CareerCenter.jsx';
-import EmployerLanding from './pages/EmployerLanding.jsx';
 import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
 import { getStoredRole, isAuthenticated } from './services/authApi.js';
 import Students from "./pages/Students.jsx";
@@ -33,8 +32,8 @@ const ProfileIdRedirect = () => {
 };
 
 /**
- * `/` — новый лендинг для гостя, лендинг с рабочим header для рекрутера,
- * центр карьеры для студента.
+ * `/` — единый новый лендинг: для гостя и для авторизованного рекрутера
+ * (с рабочим header приложения), центр карьеры для студента.
  * `/#projects` — старая ссылка: корректный редирект на новый каталог.
  */
 const CareerOrLegacyHome = () => {
@@ -46,7 +45,7 @@ const CareerOrLegacyHome = () => {
     if (getStoredRole() === 'STUDENT') {
       return <CareerCenter />;
     }
-    return <EmployerLanding />;
+    return <EmbeddedLanding variant="recruiter" />;
   }
   return <EmbeddedLanding />;
 };
