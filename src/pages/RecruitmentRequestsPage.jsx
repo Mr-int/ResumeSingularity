@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
+import RecruiterRequestsPage from '../components/recruitment/requests/RecruiterRequestsPage.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
 import { getStoredRole } from '../services/authApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
@@ -29,7 +30,7 @@ const FILTERS = [
     { id: 'ARCHIVED', label: 'Архив' },
 ];
 
-const RecruitmentRequestsPage = () => {
+const StudentRequestsPage = () => {
     const role = getStoredRole();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
@@ -273,6 +274,19 @@ const RecruitmentRequestsPage = () => {
             </main>
         </div>
     );
+};
+
+/**
+ * Рекрутер видит новую страницу «Мои заявки» с карточками, фильтрами,
+ * вкладкой откликов и действиями. Для студента/гостя остаётся прежний
+ * каталог открытых заявок с откликом.
+ */
+const RecruitmentRequestsPage = () => {
+    const role = getStoredRole();
+    if (role === 'RECRUITER') {
+        return <RecruiterRequestsPage />;
+    }
+    return <StudentRequestsPage />;
 };
 
 export default RecruitmentRequestsPage;

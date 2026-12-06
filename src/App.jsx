@@ -15,6 +15,7 @@ import ResumeCreator from './pages/ResumeCreator.jsx';
 import ProjectsPage from './pages/ProjectsPage.jsx';
 import ProjectPage from './pages/ProjectPage.jsx';
 import RecruitmentRequestsPage from './pages/RecruitmentRequestsPage.jsx';
+import CreateRecruitmentRequestPage from './pages/CreateRecruitmentRequestPage.jsx';
 import RecruitmentRequestPage from './pages/RecruitmentRequestPage.jsx';
 import Account from './pages/Account.jsx';
 import { routerBasename } from './utils/appBase.js';
@@ -106,6 +107,11 @@ const AppRoutes = () => {
           <Route path='/recruitment-requests' element={
             <ProtectedRoute>
               <RecruitmentRequestsPage />
+            </ProtectedRoute>
+          } />
+          <Route path='/recruitment-requests/new' element={
+            <ProtectedRoute>
+              <CreateRecruitmentRequestPage />
             </ProtectedRoute>
           } />
           <Route path='/recruitment-requests/:id' element={

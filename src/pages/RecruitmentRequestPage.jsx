@@ -648,24 +648,30 @@ const RecruitmentRequestPage = () => {
                                         cities={cities}
                                         skills={skills}
                                         disabled={saving}
+                                        actions={(
+                                            <>
+                                                <button
+                                                    type="submit"
+                                                    className="requestForm__primaryAction"
+                                                    disabled={saving}
+                                                >
+                                                    {saving
+                                                        ? 'Сохранение…'
+                                                        : draft ? 'Сохранить черновик' : 'Сохранить'}
+                                                </button>
+                                                {draft ? (
+                                                    <button
+                                                        type="button"
+                                                        className="requestForm__draftAction"
+                                                        disabled={saving}
+                                                        onClick={handlePublish}
+                                                    >
+                                                        Сохранить и опубликовать
+                                                    </button>
+                                                ) : null}
+                                            </>
+                                        )}
                                     />
-                                    <div className="catalog__formActions">
-                                        <button type="submit" className="catalog__btn" disabled={saving}>
-                                            {saving
-                                                ? 'Сохранение…'
-                                                : draft ? 'Сохранить черновик' : 'Сохранить'}
-                                        </button>
-                                        {draft ? (
-                                            <button
-                                                type="button"
-                                                className="catalog__btn catalog__btn--ghost"
-                                                disabled={saving}
-                                                onClick={handlePublish}
-                                            >
-                                                Сохранить и опубликовать
-                                            </button>
-                                        ) : null}
-                                    </div>
                                 </form>
                             </section>
                         ) : null}

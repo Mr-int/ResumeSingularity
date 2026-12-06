@@ -4,7 +4,7 @@ import AppHeader from '../components/header/Header.jsx';
 import './embeddedLanding.css';
 
 /**
- * Новый маркетинговый лендинг из `ResumeSingularity-Landing`.
+ * Новый маркетинговый лендинг из `public/landing`.
  *
  * Лендинг собран отдельным React-бандлом и рендерится в собственный root внутри
  * этой страницы, поэтому он не затрагивает React Router, авторизацию и остальные
