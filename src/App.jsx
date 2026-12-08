@@ -1,7 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType, useParams, Navigate } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CareerCenter from './pages/CareerCenter.jsx';
-import EmployerLanding from './pages/EmployerLanding.jsx';
+import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
 import { getStoredRole, isAuthenticated } from './services/authApi.js';
 import Students from "./pages/Students.jsx";
 import Resume from "./pages/Resume.jsx";
@@ -15,6 +15,7 @@ import ResumeCreator from './pages/ResumeCreator.jsx';
 import ProjectsPage from './pages/ProjectsPage.jsx';
 import ProjectPage from './pages/ProjectPage.jsx';
 import RecruitmentRequestsPage from './pages/RecruitmentRequestsPage.jsx';
+import CreateRecruitmentRequestPage from './pages/CreateRecruitmentRequestPage.jsx';
 import RecruitmentRequestPage from './pages/RecruitmentRequestPage.jsx';
 import Account from './pages/Account.jsx';
 import { routerBasename } from './utils/appBase.js';
@@ -32,7 +33,8 @@ const ProfileIdRedirect = () => {
 };
 
 /**
- * `/` — лендинг работодателя для гостя и рекрутера, центр карьеры для студента.
+ * `/` — единый новый лендинг: для гостя и для авторизованного рекрутера
+ * (с рабочим header приложения), центр карьеры для студента.
  * `/#projects` — старая ссылка: корректный редирект на новый каталог.
  */
 const CareerOrLegacyHome = () => {
@@ -40,10 +42,13 @@ const CareerOrLegacyHome = () => {
   if (hash === '#projects') {
     return <Navigate to="/projects" replace />;
   }
-  if (isAuthenticated() && getStoredRole() === 'STUDENT') {
-    return <CareerCenter />;
+  if (isAuthenticated()) {
+    if (getStoredRole() === 'STUDENT') {
+      return <CareerCenter />;
+    }
+    return <EmbeddedLanding variant="recruiter" />;
   }
-  return <EmployerLanding />;
+  return <EmbeddedLanding />;
 };
 
 /** Якоря и «Назад»/«Вперёд» браузера не трогаем: там своя позиция прокрутки. */
@@ -102,6 +107,11 @@ const AppRoutes = () => {
           <Route path='/recruitment-requests' element={
             <ProtectedRoute>
               <RecruitmentRequestsPage />
+            </ProtectedRoute>
+          } />
+          <Route path='/recruitment-requests/new' element={
+            <ProtectedRoute>
+              <CreateRecruitmentRequestPage />
             </ProtectedRoute>
           } />
           <Route path='/recruitment-requests/:id' element={

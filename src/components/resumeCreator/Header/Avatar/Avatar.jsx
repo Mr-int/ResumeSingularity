@@ -3,7 +3,6 @@ import profileStockIco from '../../../../assets/icons/profileStockIco.png';
 
 const MENU_ITEMS = [
     { id: 'account', label: 'Аккаунт' },
-    { id: 'students', label: 'Другие студенты' },
     { id: 'bug', label: 'Нашли ошибку?' },
     { id: 'logout', label: 'Выйти', logout: true },
 ];
@@ -17,7 +16,6 @@ const Avatar = ({
     firstName = '',
     lastName = '',
     roleLabel = '',
-    isRecruiter = false,
 }) => {
     const rootRef = useRef(null);
     const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || 'Пользователь';
@@ -80,7 +78,7 @@ const Avatar = ({
 
             {expanded ? (
                 <div className="studentCreatorHeader__avatarMenu" role="menu">
-                    {MENU_ITEMS.filter((item) => item.id !== 'students' || isRecruiter).map((item) => (
+                    {MENU_ITEMS.map((item) => (
                         <button
                             key={item.id}
                             type="button"
@@ -91,9 +89,7 @@ const Avatar = ({
                             }
                             onClick={() => onMenuAction?.(item.id)}
                         >
-                            {item.id === 'students' && isRecruiter
-                                ? 'Студенты'
-                                : item.label}
+                            {item.label}
                         </button>
                     ))}
                 </div>
