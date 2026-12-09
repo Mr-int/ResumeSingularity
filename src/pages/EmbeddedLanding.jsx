@@ -26,6 +26,42 @@ const AUTH_DESTINATIONS = {
   'Зарегистрироваться': '/registration',
 };
 
+// Не-auth CTA ведут в реальные разделы приложения вместо демо-диалогов бандла.
+const PUBLIC_DESTINATIONS = {
+  'Все студенты': '/students',
+  'Все проекты': '/projects',
+  'Стать партнером': '/registration?role=recruiter',
+  'Стать партнёром': '/registration?role=recruiter',
+  'Оставить заявку': '/registration?role=recruiter',
+  'Открыть резюме': '/students',
+  'Выбрать дату собеседования': '/chats',
+};
+
+const RECRUITER_DESTINATIONS = {
+  'Отправить предложение': '/recruitment-requests/new',
+  'Создать предложение': '/recruitment-requests/new',
+  'Стать партнером': '/recruitment-requests/new',
+  'Стать партнёром': '/recruitment-requests/new',
+  'Оставить заявку': '/recruitment-requests/new',
+  // Авторизованному рекрутеру регистрация не нужна — ведём в личный кабинет.
+  'Регистрация': '/profile',
+  'Зарегистрироваться': '/profile',
+  'Войти': '/profile',
+};
+
+// Кнопки навигации дублируют якоря футера и скроллят к секциям этой же страницы.
+const SECTION_DESTINATIONS = {
+  'Проекты': 'students-projects',
+  'Предложения': 'work-types',
+  'Отзывы': 'partners',
+  'Узнать больше': 'students-projects',
+};
+
+const scrollToSection = (id) => {
+  const section = document.getElementById(id);
+  if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
 const assetUrl = (path) => `${import.meta.env.BASE_URL}${path}`;
 
 const EmbeddedLanding = ({ variant = 'guest' }) => {
@@ -66,13 +102,29 @@ const EmbeddedLanding = ({ variant = 'guest' }) => {
       if (!target || !host.contains(target)) return;
 
       const label = (target.textContent || '').replace(/\s+/g, ' ').trim();
-      const destination = AUTH_DESTINATIONS[label];
-      if (!destination) return;
+      const destination = isRecruiter
+        ? (RECRUITER_DESTINATIONS[label] ?? AUTH_DESTINATIONS[label] ?? PUBLIC_DESTINATIONS[label])
+        : (AUTH_DESTINATIONS[label] ?? PUBLIC_DESTINATIONS[label]);
 
-      // Не даём бандлу открыть демонстрационный диалог «регистрация недоступна».
+      // Секции и так на этой странице — скроллим, не открывая демо-диалог бандла.
+      const sectionId = SECTION_DESTINATIONS[label];
+      if (sectionId) {
+        event.preventDefault();
+        event.stopPropagation();
+        scrollToSection(sectionId);
+        return;
+      }
+
+      // В бандле остались устаревшие якоря (#project) — ведём на реальный раздел.
+      const href = target.getAttribute('href');
+      const legacyProjectAnchor = target.tagName === 'A' && href === '#project';
+
+      if (!destination && !legacyProjectAnchor) return;
+
+      // Не даём бандлу открыть демонстрационный диалог «недоступно».
       event.preventDefault();
       event.stopPropagation();
-      navigate(destination);
+      navigate(destination || '/projects');
     };
 
     host.addEventListener('click', handleClick, true);
@@ -120,7 +172,7 @@ const EmbeddedLanding = ({ variant = 'guest' }) => {
       styleLink.remove();
       mountNode.remove();
     };
-  }, [navigate]);
+  }, [navigate, isRecruiter]);
 
   return (
     <div className={`embedded-landing${isRecruiter ? ' embedded-landing--recruiter' : ''}`}>

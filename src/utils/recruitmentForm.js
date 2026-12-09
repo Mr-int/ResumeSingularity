@@ -36,6 +36,18 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
+/** Значение для input[type=datetime-local] в локальном часовом поясе. */
+export function nowLocalDateTime(date = new Date()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Подставляет текущее время, если выбрано «Опубликовать сейчас». */
+export function withImmediateStart(form) {
+    if (form?.publishMode === 'scheduled') return form;
+    return { ...form, publishedFrom: nowLocalDateTime() };
+}
+
 const parseSalary = (value) => {
     const text = String(value ?? '').trim();
     if (!text) return null;
@@ -57,6 +69,7 @@ export function emptyRequestForm() {
         readyToRequestStudents: '',
         scheduleNote: '',
         extraInfo: '',
+        publishMode: 'now',
         publishedFrom: '',
         publishedTo: '',
         specialityIds: [],
@@ -86,6 +99,7 @@ export function formFromRequest(row) {
         readyToRequestStudents: ready,
         scheduleNote: row?.scheduleNote ?? '',
         extraInfo: row?.extraInfo ?? '',
+        publishMode: row?.publishedFrom ? 'scheduled' : 'now',
         publishedFrom: fromApiDateTime(row?.publishedFrom),
         publishedTo: fromApiDateTime(row?.publishedTo),
         specialityIds: idsFrom(row?.specialityIds),
@@ -117,6 +131,9 @@ function buildPayload(source, { draft }) {
     if (source.publishedTo && !publishedTo) {
         throw new Error('Проверьте дату окончания публикации');
     }
+    if (!draft && source.publishMode === 'scheduled' && !publishedFrom) {
+        throw new Error('Укажите дату и время начала публикации');
+    }
     if (publishedFrom && publishedTo && publishedFrom > publishedTo) {
         throw new Error('Начало публикации позже её конца');
     }
@@ -147,6 +164,8 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
+        // В контракте заявки нет отдельного title: название карточки хранится
+        // в companyName и отправляется в этом поле при создании/редактировании.
         companyName: optionalText(source.companyName),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,

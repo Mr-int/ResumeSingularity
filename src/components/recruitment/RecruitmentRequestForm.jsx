@@ -112,17 +112,21 @@ const RecruitmentRequestForm = ({
                             <div className="requestForm__row requestForm__row--primary">
                                 <div className="requestForm__field">
                                     <label className="requestForm__label" htmlFor={fieldId('company')}>
-                                        Название компании
-                                        <span className="requestForm__optional"> (если заполняет администратор)</span>
+                                        Название заявки
                                     </label>
                                     <input
                                         id={fieldId('company')}
                                         type="text"
                                         maxLength={255}
+                                        placeholder="Например, UX/UI-дизайнер на стажировку"
                                         disabled={disabled}
                                         value={form.companyName ?? ''}
                                         onChange={(event) => set({ companyName: event.target.value })}
                                     />
+                                    <span className="requestForm__hint">
+                                        Так заявка будет называться в карточке. Если оставить поле пустым —
+                                        название соберётся из выбранных специальностей.
+                                    </span>
                                 </div>
                                 {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
                             </div>
@@ -282,39 +286,80 @@ const RecruitmentRequestForm = ({
                             i
                         </span>
                     </h2>
-                    <div className="requestForm__dateGroup">
-                        <label className="requestForm__dateLabel" htmlFor={fieldId('from')}>
-                            Начало публикации
-                        </label>
-                        <div className="requestForm__dateWrap">
+                    <div className="requestForm__publishMode" role="radiogroup" aria-label="Когда опубликовать">
+                        <label className={`requestForm__mode${form.publishMode === 'scheduled' ? '' : ' is-selected'}`}>
                             <input
-                                id={fieldId('from')}
-                                type="datetime-local"
+                                type="radio"
+                                name={fieldId('publishMode')}
+                                value="now"
                                 disabled={disabled}
-                                value={form.publishedFrom}
-                                onChange={(event) => set({ publishedFrom: event.target.value })}
+                                checked={form.publishMode !== 'scheduled'}
+                                onChange={() => set({ publishMode: 'now' })}
                             />
-                            <CalendarIcon size={14} />
-                        </div>
+                            <span>
+                                Опубликовать сейчас
+                                <small>Старт — текущие дата и время</small>
+                            </span>
+                        </label>
+                        <label className={`requestForm__mode${form.publishMode === 'scheduled' ? ' is-selected' : ''}`}>
+                            <input
+                                type="radio"
+                                name={fieldId('publishMode')}
+                                value="scheduled"
+                                disabled={disabled}
+                                checked={form.publishMode === 'scheduled'}
+                                onChange={() => set({ publishMode: 'scheduled' })}
+                            />
+                            <span>
+                                Запланировать
+                                <small>Выберите дату и время старта</small>
+                            </span>
+                        </label>
                     </div>
+                    {form.publishMode === 'scheduled' ? (
+                        <div className="requestForm__dateGroup">
+                            <label className="requestForm__dateLabel" htmlFor={fieldId('from')}>
+                                Начало публикации
+                            </label>
+                            <div className="requestForm__dateWrap">
+                                <input
+                                    id={fieldId('from')}
+                                    type="datetime-local"
+                                    disabled={disabled}
+                                    value={form.publishedFrom}
+                                    onChange={(event) => set({ publishedFrom: event.target.value })}
+                                />
+                                <CalendarIcon size={14} />
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="requestForm__dateNow">
+                            Заявка станет видна студентам сразу после публикации.
+                        </p>
+                    )}
                     <div className="requestForm__dateGroup">
                         <label className="requestForm__dateLabel" htmlFor={fieldId('to')}>
-                            Окончание
+                            Дедлайн публикации
                         </label>
                         <div className="requestForm__dateWrap">
                             <input
                                 id={fieldId('to')}
                                 type="datetime-local"
                                 disabled={disabled}
+                                min={form.publishMode === 'scheduled' ? form.publishedFrom || undefined : undefined}
                                 value={form.publishedTo}
                                 onChange={(event) => set({ publishedTo: event.target.value })}
                             />
                             <CalendarIcon size={14} />
                         </div>
+                        <span className="requestForm__dateHint">
+                            Необязательно. Должен быть позже начала публикации.
+                        </span>
                     </div>
 
                     <p className="requestForm__publicationHint">
-                        Название карточки формируется по выбранной специальности.
+                        Название карточки берётся из поля «Название заявки», а если оно не заполнено —
+                        по выбранной специальности.
                         Поля со звёздочкой обязательны для публикации; черновик можно сохранить неполным.
                     </p>
 

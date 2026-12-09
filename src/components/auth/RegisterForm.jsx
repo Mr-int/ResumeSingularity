@@ -903,12 +903,12 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                         <>
                             <h2 className="registerForm__heading registerForm__heading--step">Шаг 1 из 3</h2>
                             <div className="registerForm__inputGroup">
-                                <label>Имя</label>
-                                <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} disabled={loading} />
-                            </div>
-                            <div className="registerForm__inputGroup">
                                 <label>Фамилия</label>
                                 <input type="text" name="lastName" value={formData.lastName} onChange={handleChange} disabled={loading} />
+                            </div>
+                            <div className="registerForm__inputGroup">
+                                <label>Имя</label>
+                                <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} disabled={loading} />
                             </div>
                             <div className="registerForm__inputGroup">
                                 <label>Отчество</label>
@@ -1040,12 +1040,12 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                     <>
                         <h2 className="registerForm__heading registerForm__heading--step">Шаг 1 из 2</h2>
                         <div className="registerForm__inputGroup">
-                            <label>Имя</label>
-                            <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} disabled={loading} />
-                        </div>
-                        <div className="registerForm__inputGroup">
                             <label>Фамилия</label>
                             <input type="text" name="lastName" value={formData.lastName} onChange={handleChange} disabled={loading} />
+                        </div>
+                        <div className="registerForm__inputGroup">
+                            <label>Имя</label>
+                            <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} disabled={loading} />
                         </div>
                         <div className="registerForm__inputGroup">
                             <label>Отчество</label>

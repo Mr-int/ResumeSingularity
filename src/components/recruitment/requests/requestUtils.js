@@ -40,11 +40,14 @@ export const requestKind = (request) => (
 );
 
 export function requestTitle(request, specialities = []) {
-    const specialityNames = namesById(request?.specialityIds, specialities);
-    if (specialityNames !== '—') return specialityNames;
-
+    // В контракте заявки нет отдельного title: единственное название —
+    // companyName. Оно должно иметь приоритет над вычисляемой специальностью,
+    // иначе введённое пользователем название не видно в карточке.
     const company = String(request?.companyName || '').trim();
     if (company) return company;
+
+    const specialityNames = namesById(request?.specialityIds, specialities);
+    if (specialityNames !== '—') return specialityNames;
 
     return 'Заявка на подбор';
 }

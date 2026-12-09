@@ -31,9 +31,16 @@ import {
     labelOf,
     namesById,
     payloadFromForm,
+    withImmediateStart,
 } from './catalogFormat.js';
 import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 import { resolveOwnResponse } from '../utils/release109Logic.js';
+import {
+    clearRequestDraft,
+    readRequestDraft,
+    requestDraftKey,
+    writeRequestDraft,
+} from '../utils/recruitmentDraft.js';
 import './catalog.css';
 
 const readyLabel = (value) => {
@@ -41,6 +48,8 @@ const readyLabel = (value) => {
     if (value === false) return 'Нет';
     return 'Не указано';
 };
+
+const AUTOSAVE_DELAY_MS = 1200;
 
 const RecruitmentRequestPage = () => {
     const { id } = useParams();
@@ -62,7 +71,12 @@ const RecruitmentRequestPage = () => {
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState(null);
+    const [draftNotice, setDraftNotice] = useState('');
     const generation = useRef(0);
+    const autosaveTimerRef = useRef(null);
+    const autosaveStoppedRef = useRef(false);
+    const inFlightRef = useRef(null);
+    const skipNextAutosaveRef = useRef(false);
 
     const load = useCallback(async () => {
         const token = generation.current + 1;
@@ -104,8 +118,14 @@ const RecruitmentRequestPage = () => {
 
         const row = requestResult.value;
         const responsesOk = responseResult.status === 'fulfilled';
+        const rowForm = formFromRequest(row);
+        const localDraft = readRequestDraft(requestDraftKey(id));
+        const nextForm = localDraft?.form ? { ...rowForm, ...localDraft.form } : rowForm;
         setRequest(row);
-        setForm(formFromRequest(row));
+        setForm(nextForm);
+        skipNextAutosaveRef.current = true;
+        autosaveStoppedRef.current = false;
+        setDraftNotice(localDraft?.form ? 'Восстановлен несохранённый черновик' : '');
         setResponses(responsesOk ? responseResult.value || [] : []);
         setResponsesLoaded(responsesOk);
         setResponsesError(
@@ -198,6 +218,71 @@ const RecruitmentRequestPage = () => {
     const ownResponseKnown = ownResponseState.state !== 'unknown';
 
     useEffect(() => {
+        if (!canManage || archived || !form) return undefined;
+        if (skipNextAutosaveRef.current) {
+            skipNextAutosaveRef.current = false;
+            return undefined;
+        }
+        if (autosaveStoppedRef.current) return undefined;
+
+        writeRequestDraft(requestDraftKey(id), form);
+        setDraftNotice('');
+
+        const timer = window.setTimeout(async () => {
+            autosaveTimerRef.current = null;
+            if (autosaveStoppedRef.current || !draft) return;
+            if (inFlightRef.current) {
+                try {
+                    await inFlightRef.current;
+                } catch {
+                    // Следующая попытка перезапишет актуальным состоянием формы.
+                }
+            }
+            if (autosaveStoppedRef.current) return;
+            let payload;
+            try {
+                payload = draftPayloadFromForm(form);
+            } catch {
+                setDraftNotice('Черновик сохранён локально');
+                return;
+            }
+            const promise = updateRecruitmentRequest(id, payload)
+                .then(() => setDraftNotice('Черновик сохранён'))
+                .catch(() => setDraftNotice('Не удалось сохранить на сервере — черновик сохранён локально'))
+                .finally(() => {
+                    if (inFlightRef.current === promise) inFlightRef.current = null;
+                });
+            inFlightRef.current = promise;
+        }, AUTOSAVE_DELAY_MS);
+
+        autosaveTimerRef.current = timer;
+        return () => {
+            if (autosaveTimerRef.current === timer) {
+                window.clearTimeout(timer);
+                autosaveTimerRef.current = null;
+            }
+        };
+    }, [form, canManage, archived, draft, id]);
+
+    async function waitForAutosave() {
+        if (inFlightRef.current) {
+            try {
+                await inFlightRef.current;
+            } catch {
+                // Основной сценарий покажет свою ошибку.
+            }
+        }
+    }
+
+    function stopAutosave() {
+        autosaveStoppedRef.current = true;
+        if (autosaveTimerRef.current) {
+            window.clearTimeout(autosaveTimerRef.current);
+            autosaveTimerRef.current = null;
+        }
+    }
+
+    useEffect(() => {
         if (!cardReady || !request) return;
         logDebug109(() => ({
             scenario: 'requestPage.ownerDecision',
@@ -240,33 +325,45 @@ const RecruitmentRequestPage = () => {
 
     async function handleSave(event) {
         event.preventDefault();
+        stopAutosave();
         setSaving(true);
         setNotice('');
         setError('');
         try {
-            const payload = draft ? draftPayloadFromForm(form) : payloadFromForm(form);
+            await waitForAutosave();
+            const sourceForm = withImmediateStart(form);
+            const payload = draft ? draftPayloadFromForm(sourceForm) : payloadFromForm(sourceForm);
             const saved = await updateRecruitmentRequest(id, payload);
+            const nextForm = formFromRequest(saved);
             setRequest(saved);
-            setForm(formFromRequest(saved));
+            setForm(nextForm);
+            skipNextAutosaveRef.current = true;
+            clearRequestDraft(requestDraftKey(id));
+            setDraftNotice('');
             setNotice(draft ? 'Черновик сохранён' : 'Заявка сохранена');
         } catch (err) {
             setError(err.message || 'Не удалось сохранить');
         } finally {
+            autosaveStoppedRef.current = false;
             setSaving(false);
         }
     }
 
     async function handlePublish() {
         if (!canManage || !draft) return;
+        stopAutosave();
         setSaving(true);
         setNotice('');
         setError('');
         let draftSaved = false;
         try {
+            await waitForAutosave();
             // Публикуем актуальную форму: сервер проверяет сохранённые поля черновика.
-            await updateRecruitmentRequest(id, draftPayloadFromForm(form));
+            await updateRecruitmentRequest(id, draftPayloadFromForm(withImmediateStart(form)));
             draftSaved = true;
             await publishRecruitmentDraft(id);
+            clearRequestDraft(requestDraftKey(id));
+            setDraftNotice('');
             await load();
             setNotice('Заявка опубликована');
             logDebug109(() => ({
@@ -286,16 +383,20 @@ const RecruitmentRequestPage = () => {
                 ids: { requestId: id },
             }));
         } finally {
+            autosaveStoppedRef.current = false;
             setSaving(false);
         }
     }
 
     async function handleClose() {
+        stopAutosave();
         setSaving(true);
         setNotice('');
         setError('');
         try {
             await closeRecruitmentRequest(id);
+            clearRequestDraft(requestDraftKey(id));
+            setDraftNotice('');
             setNotice('Заявка закрыта. Уже принятые отклики остаются.');
             await load();
             logDebug109(() => ({
@@ -319,11 +420,14 @@ const RecruitmentRequestPage = () => {
     }
 
     async function handleArchive() {
+        stopAutosave();
         setSaving(true);
         setNotice('');
         setError('');
         try {
             await archiveRecruitmentRequest(id);
+            clearRequestDraft(requestDraftKey(id));
+            setDraftNotice('');
             setNotice('Заявка в архиве');
             await load();
             logDebug109(() => ({
@@ -446,6 +550,7 @@ const RecruitmentRequestPage = () => {
                     </div>
                 ) : null}
                 {notice ? <p className="catalog__ok" role="status">{notice}</p> : null}
+                {draftNotice ? <p className="catalog__ok" role="status">{draftNotice}</p> : null}
                 {loading ? <p className="catalog__note" role="status">Загрузка заявки…</p> : null}
 
                 {request ? (

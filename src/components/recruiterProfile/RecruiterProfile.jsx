@@ -15,10 +15,38 @@ const COOPERATION_OPTIONS = [
     { value: 'OTHER', label: 'Другое' },
 ];
 
-const READY_OPTIONS = [
-    { value: true, label: 'Да, хочу оставить заявку' },
-    { value: false, label: 'Нет, нужна помощь в оформлении' },
-];
+const COOPERATION_VALUES = COOPERATION_OPTIONS.map((option) => option.value);
+const LOCAL_FORMATS_PREFIX = 'recruiter-cooperation-formats:';
+
+/**
+ * Бэкенд рекрутера хранит только один cooperationFormat (enum). Полный набор
+ * выбранных форматов сохраняем в localStorage, а в API отправляем первый —
+ * так контракт не нарушается. Когда сервер поддержит массив, local-слой можно
+ * убрать (см. отчёт).
+ */
+const localFormatsKey = (id) => `${LOCAL_FORMATS_PREFIX}${id ?? 'me'}`;
+
+const readLocalFormats = (id) => {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw = window.localStorage.getItem(localFormatsKey(id));
+        if (raw == null) return null;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return null;
+        return parsed.filter((value) => COOPERATION_VALUES.includes(value));
+    } catch {
+        return null;
+    }
+};
+
+const writeLocalFormats = (id, values) => {
+    if (typeof window === 'undefined') return;
+    try {
+        window.localStorage.setItem(localFormatsKey(id), JSON.stringify(values));
+    } catch {
+        // Приватный режим/переполнение — не блокируем сохранение анкеты.
+    }
+};
 
 const textOrEmpty = (value) => {
     const text = String(value ?? '').trim();
@@ -33,8 +61,6 @@ const initialsOf = (profile) => {
         .toUpperCase();
     return letters || 'Р';
 };
-
-const readyFromProfile = (value) => (value === true || value === false ? value : null);
 
 const sameText = (left, right) => String(left ?? '').trim() === String(right ?? '').trim();
 
@@ -83,8 +109,21 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     const [cityOptions, setCityOptions] = useState([]);
     const photoInputRef = useRef(null);
     const [telegramUsername, setTelegramUsername] = useState(profile?.telegramUsername || '');
-    const [format, setFormat] = useState(profile?.cooperationFormat || '');
-    const [ready, setReady] = useState(() => readyFromProfile(profile?.readyToRequestStudents));
+    const [formats, setFormats] = useState(() => {
+        const local = readLocalFormats(profile?.id);
+        if (local) return local;
+        return profile?.cooperationFormat ? [profile.cooperationFormat] : [];
+    });
+    const [later, setLater] = useState(() => {
+        const local = readLocalFormats(profile?.id);
+        if (local) return local.length === 0;
+        return !profile?.cooperationFormat;
+    });
+    const [savedFormats, setSavedFormats] = useState(() => {
+        const local = readLocalFormats(profile?.id);
+        if (local) return local;
+        return profile?.cooperationFormat ? [profile.cooperationFormat] : [];
+    });
     const [photoFile, setPhotoFile] = useState(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -100,8 +139,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         setCity(profile?.city || '');
         setPhoneNumber(formatRuPhoneInput(profile?.phoneNumber || ''));
         setTelegramUsername(profile?.telegramUsername || '');
-        setFormat(profile?.cooperationFormat || '');
-        setReady(readyFromProfile(profile?.readyToRequestStudents));
+        const local = readLocalFormats(profile?.id);
+        const nextFormats = local ?? (profile?.cooperationFormat ? [profile.cooperationFormat] : []);
+        setFormats(nextFormats);
+        setLater(local ? local.length === 0 : !profile?.cooperationFormat);
+        setSavedFormats(nextFormats);
         setPhotoFile(null);
         setFieldErrors({});
     }, [profile]);
@@ -187,11 +229,15 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         if (!sameText(telegramUsername, profile?.telegramUsername)) {
             body.telegramUsername = telegramUsername.trim();
         }
-        if (format && format !== profile?.cooperationFormat) body.cooperationFormat = format;
-        const savedReady = readyFromProfile(profile?.readyToRequestStudents);
-        if ((ready === true || ready === false) && ready !== savedReady) body.readyToRequestStudents = ready;
+        const primaryFormat = formats[0] || '';
+        if (!sameText(primaryFormat, profile?.cooperationFormat)) {
+            // "Выберу позже" очищает формат (null), иначе уходит первый выбранный enum.
+            body.cooperationFormat = primaryFormat || null;
+        }
+        const formatsChanged = formats.length !== savedFormats.length
+            || formats.some((value, index) => value !== savedFormats[index]);
 
-        if (Object.keys(body).length === 0 && !photoFile) {
+        if (Object.keys(body).length === 0 && !photoFile && !formatsChanged) {
             setSaved(false);
             setError('Нет изменений для сохранения');
             return;
@@ -207,6 +253,8 @@ const RecruiterProfile = ({ profile, onSaved }) => {
             if (photoFile) {
                 await uploadRecruiterPhoto(profile.id, photoFile);
             }
+            writeLocalFormats(profile?.id, formats);
+            setSavedFormats(formats);
             setSaved(true);
             await onSaved?.();
         } catch (err) {
@@ -380,14 +428,14 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                                     />
                                     {renderError('city')}
                                 </div>
-                                <label className="recruiterProfile__field">
+                                <div className="recruiterProfile__static">
                                     <span>Логин</span>
-                                    <input value={textOrEmpty(profile?.username)} readOnly />
-                                </label>
-                                <label className="recruiterProfile__field">
+                                    <p>{textOrEmpty(profile?.username)}</p>
+                                </div>
+                                <div className="recruiterProfile__static">
                                     <span>Почта</span>
-                                    <input type="email" value={textOrEmpty(profile?.email)} readOnly />
-                                </label>
+                                    <p>{textOrEmpty(profile?.email)}</p>
+                                </div>
                                 <div className="recruiterProfile__grid">
                                     <label className={fieldClass('phoneNumber')}>
                                         <span>Телефон</span>
@@ -422,45 +470,52 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                                 </div>
 
                                 <h3 className="recruiterProfile__subtitle">Формат сотрудничества</h3>
-                                <div className="recruiterProfile__choices" role="radiogroup" aria-label="Формат сотрудничества">
-                                    {COOPERATION_OPTIONS.map((option) => (
-                                        <label
-                                            key={option.value}
-                                            className={`recruiterProfile__choice${format === option.value ? ' is-selected' : ''}`}
-                                        >
-                                            <input
-                                                className="recruiterProfile__radio"
-                                                type="radio"
-                                                name="cooperationFormat"
-                                                value={option.value}
-                                                checked={format === option.value}
-                                                onChange={() => { setFormat(option.value); setSaved(false); }}
-                                            />
-                                            <span>{option.label}</span>
-                                        </label>
-                                    ))}
-                                </div>
-
-                                <h3 className="recruiterProfile__subtitle">Готовы подать запрос на подбор студентов?</h3>
                                 <p className="recruiterProfile__hint">
-                                    Мы свяжемся с Вами для уточнения деталей по заявке или поможем оформить ее
+                                    Можно выбрать несколько форматов. Сервер сохраняет первый выбранный,
+                                    полный набор — в этом браузере.
                                 </p>
-                                <div className="recruiterProfile__choices" role="radiogroup" aria-label="Готовность оставить заявку">
-                                    {READY_OPTIONS.map((option) => (
-                                        <label
-                                            key={String(option.value)}
-                                            className={`recruiterProfile__choice${ready === option.value ? ' is-selected' : ''}`}
-                                        >
-                                            <input
-                                                className="recruiterProfile__radio"
-                                                type="radio"
-                                                name="readyToRequestStudents"
-                                                checked={ready === option.value}
-                                                onChange={() => { setReady(option.value); setSaved(false); }}
-                                            />
-                                            <span>{option.label}</span>
-                                        </label>
-                                    ))}
+                                <div className="recruiterProfile__choices" role="group" aria-label="Формат сотрудничества">
+                                    {COOPERATION_OPTIONS.map((option) => {
+                                        const checked = formats.includes(option.value);
+                                        return (
+                                            <label
+                                                key={option.value}
+                                                className={`recruiterProfile__choice${checked ? ' is-selected' : ''}`}
+                                            >
+                                                <input
+                                                    className="recruiterProfile__radio"
+                                                    type="checkbox"
+                                                    name="cooperationFormats"
+                                                    value={option.value}
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        setSaved(false);
+                                                        setLater(false);
+                                                        setFormats((prev) => (
+                                                            prev.includes(option.value)
+                                                                ? prev.filter((value) => value !== option.value)
+                                                                : [...prev, option.value]
+                                                        ));
+                                                    }}
+                                                />
+                                                <span>{option.label}</span>
+                                            </label>
+                                        );
+                                    })}
+                                    <label className={`recruiterProfile__choice${later ? ' is-selected' : ''}`}>
+                                        <input
+                                            className="recruiterProfile__radio"
+                                            type="radio"
+                                            name="cooperationLater"
+                                            checked={later}
+                                            onChange={() => {
+                                                setSaved(false);
+                                                setLater(true);
+                                                setFormats([]);
+                                            }}
+                                        />
+                                        <span>Выберу позже</span>
+                                    </label>
                                 </div>
 
                                 {error ? <p className="accountPage__error recruiterProfile__note" role="alert">{error}</p> : null}

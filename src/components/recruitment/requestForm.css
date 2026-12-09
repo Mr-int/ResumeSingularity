@@ -278,6 +278,64 @@
     margin-bottom: 16px;
 }
 
+.requestForm__publishMode {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.requestForm__mode {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #41464b;
+    border-radius: 14px;
+    background: #1e1d1d;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.35;
+    cursor: pointer;
+}
+
+.requestForm__mode.is-selected {
+    border-color: #8ee9dc;
+    background: rgba(142, 233, 220, 0.1);
+}
+
+.requestForm__mode input {
+    margin-top: 2px;
+    accent-color: #8ee9dc;
+}
+
+.requestForm__mode span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.requestForm__mode small {
+    color: var(--requestForm-muted);
+    font-size: 11px;
+}
+
+.requestForm__dateNow {
+    margin: 0 0 16px;
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.requestForm__dateHint {
+    display: block;
+    margin-top: 6px;
+    color: var(--requestForm-muted);
+    font-size: 11px;
+    line-height: 1.35;
+}
+
 .requestForm__dateLabel {
     display: block;
     margin-bottom: 8px;
