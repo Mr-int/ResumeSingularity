@@ -131,7 +131,7 @@ const RecruitmentRequestForm = ({
                                 {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
                             </div>
 
-                            <div className="requestForm__row requestForm__row--three">
+                            <div className="requestForm__row">
                                 <div className="requestForm__field">
                                     <label className="requestForm__label" htmlFor={fieldId('count')}>
                                         Сколько студентов нужно *
@@ -147,10 +147,75 @@ const RecruitmentRequestForm = ({
                                         onChange={(event) => set({ studentCount: event.target.value })}
                                     />
                                 </div>
-                                {selectField('readyToRequestStudents', 'Готовы запросить студентов', {
-                                    yes: 'Да',
-                                    no: 'Нет',
-                                }, { placeholder: 'Не указано' })}
+                            </div>
+
+                            {chipGroup('speciality', 'Специальности *', specialities, selectedSpecialities)}
+                            {chipGroup('city', 'Города *', cities, selectedCities)}
+                        </div>
+                    </section>
+
+                    <section className="requestForm__section">
+                        <h2 className="requestForm__sectionTitle">Задачи и требования</h2>
+                        <p className="requestForm__sectionHint">
+                            Опишите задачу простыми словами — так студенту проще понять, подходит ли ему заявка.
+                        </p>
+                        <div className="requestForm__fields">
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('tasks')}>
+                                    Задачи *
+                                </label>
+                                <textarea
+                                    id={fieldId('tasks')}
+                                    required
+                                    rows={5}
+                                    disabled={disabled}
+                                    placeholder="Например: собрать лендинг на React, настроить адаптивную вёрстку и подключить формы."
+                                    value={form.tasks}
+                                    onChange={(event) => set({ tasks: event.target.value })}
+                                />
+                                <span className="requestForm__hint">
+                                    Что нужно сделать, какой ожидается результат и с кем предстоит работать.
+                                </span>
+                            </div>
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('qual')}>
+                                    Требования к квалификации *
+                                </label>
+                                <textarea
+                                    id={fieldId('qual')}
+                                    required
+                                    rows={5}
+                                    disabled={disabled}
+                                    placeholder="Например: уверенный HTML/CSS, базовый JavaScript, опыт учебных проектов."
+                                    value={form.qualificationRequirements}
+                                    onChange={(event) => set({ qualificationRequirements: event.target.value })}
+                                />
+                                <span className="requestForm__hint">
+                                    Навыки, уровень подготовки и всё, что важно проверить до отклика.
+                                </span>
+                            </div>
+
+                            {chipGroup('skill', 'Навыки', skills, selectedSkills)}
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('extra')}>
+                                    Прочая информация
+                                </label>
+                                <textarea
+                                    id={fieldId('extra')}
+                                    rows={3}
+                                    disabled={disabled}
+                                    placeholder="Дополнительные детали: оборудование, формат встреч, особенности проекта."
+                                    value={form.extraInfo}
+                                    onChange={(event) => set({ extraInfo: event.target.value })}
+                                />
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="requestForm__section">
+                        <h2 className="requestForm__sectionTitle">Оплата и условия</h2>
+                        <div className="requestForm__fields">
+                            <div className="requestForm__row">
                                 <div className="requestForm__field">
                                     <span className="requestForm__label">Оплата</span>
                                     <div className="requestForm__toggleLine">
@@ -169,17 +234,6 @@ const RecruitmentRequestForm = ({
                                         <span>Оплачивается</span>
                                     </div>
                                 </div>
-                            </div>
-
-                            {chipGroup('speciality', 'Специальности *', specialities, selectedSpecialities)}
-                            {chipGroup('city', 'Города *', cities, selectedCities)}
-                        </div>
-                    </section>
-
-                    <section className="requestForm__section">
-                        <h2 className="requestForm__sectionTitle">Оплата и условия</h2>
-                        <div className="requestForm__fields">
-                            <div className="requestForm__row">
                                 <div className="requestForm__field">
                                     <label className="requestForm__label" htmlFor={fieldId('salary')}>
                                         Зарплата, ₽
@@ -194,82 +248,39 @@ const RecruitmentRequestForm = ({
                                         onChange={(event) => set({ salary: event.target.value })}
                                     />
                                 </div>
-                                {selectField('weeklyLoad', 'Нагрузка в неделю', WEEKLY_LOAD)}
                             </div>
                             <div className="requestForm__row">
+                                {selectField('weeklyLoad', 'Нагрузка в неделю', WEEKLY_LOAD)}
                                 {selectField('paperwork', 'Оформление', PAPERWORK)}
+                            </div>
+                            <div className="requestForm__row">
                                 {selectField('engagement', 'Занятость', ENGAGEMENT, { placeholder: 'Любая' })}
                             </div>
-                        </div>
-                    </section>
-
-                    <section className="requestForm__section">
-                        <h2 className="requestForm__sectionTitle">Задачи и требования</h2>
-                        <div className="requestForm__fields">
-                            <div className="requestForm__row">
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('tasks')}>Задачи *</label>
-                                    <textarea
-                                        id={fieldId('tasks')}
-                                        required
-                                        rows={4}
-                                        disabled={disabled}
-                                        value={form.tasks}
-                                        onChange={(event) => set({ tasks: event.target.value })}
-                                    />
-                                </div>
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('qual')}>
-                                        Требования к квалификации *
-                                    </label>
-                                    <textarea
-                                        id={fieldId('qual')}
-                                        required
-                                        rows={4}
-                                        disabled={disabled}
-                                        value={form.qualificationRequirements}
-                                        onChange={(event) => set({ qualificationRequirements: event.target.value })}
-                                    />
-                                </div>
-                            </div>
-                            <div className="requestForm__row">
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('work')}>
-                                        Условия работы *
-                                    </label>
-                                    <textarea
-                                        id={fieldId('work')}
-                                        required
-                                        rows={4}
-                                        disabled={disabled}
-                                        value={form.workConditions}
-                                        onChange={(event) => set({ workConditions: event.target.value })}
-                                    />
-                                </div>
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('schedule')}>
-                                        Сроки работы
-                                    </label>
-                                    <textarea
-                                        id={fieldId('schedule')}
-                                        rows={4}
-                                        disabled={disabled}
-                                        value={form.scheduleNote}
-                                        onChange={(event) => set({ scheduleNote: event.target.value })}
-                                    />
-                                </div>
-                            </div>
-                            {chipGroup('skill', 'Навыки', skills, selectedSkills)}
                             <div className="requestForm__field">
-                                <label className="requestForm__label" htmlFor={fieldId('extra')}>
-                                    Прочая информация
+                                <label className="requestForm__label" htmlFor={fieldId('work')}>
+                                    Условия работы *
                                 </label>
                                 <textarea
-                                    id={fieldId('extra')}
+                                    id={fieldId('work')}
+                                    required
+                                    rows={4}
+                                    disabled={disabled}
+                                    placeholder="Например: гибрид, 3 дня в офисе, гибкое начало дня, наставник на проекте."
+                                    value={form.workConditions}
+                                    onChange={(event) => set({ workConditions: event.target.value })}
+                                />
+                            </div>
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('schedule')}>
+                                    Сроки работы
+                                </label>
+                                <textarea
+                                    id={fieldId('schedule')}
                                     rows={3}
                                     disabled={disabled}
-                                    value={form.extraInfo}
-                                    onChange={(event) => set({ extraInfo: event.target.value })}
+                                    placeholder="Например: старт в январе, загрузка 20 часов в неделю, проект на 3 месяца."
+                                    value={form.scheduleNote}
+                                    onChange={(event) => set({ scheduleNote: event.target.value })}
                                 />
                             </div>
                         </div>
@@ -286,35 +297,33 @@ const RecruitmentRequestForm = ({
                             i
                         </span>
                     </h2>
-                    <div className="requestForm__publishMode" role="radiogroup" aria-label="Когда опубликовать">
-                        <label className={`requestForm__mode${form.publishMode === 'scheduled' ? '' : ' is-selected'}`}>
-                            <input
-                                type="radio"
-                                name={fieldId('publishMode')}
-                                value="now"
+                    <div className="requestForm__publishControl">
+                        <span className="requestForm__dateLabel">Когда опубликовать</span>
+                        <div className="requestForm__segmented" role="group" aria-label="Когда опубликовать">
+                            <button
+                                type="button"
+                                className="requestForm__segment"
+                                aria-pressed={form.publishMode !== 'scheduled'}
                                 disabled={disabled}
-                                checked={form.publishMode !== 'scheduled'}
-                                onChange={() => set({ publishMode: 'now' })}
-                            />
-                            <span>
-                                Опубликовать сейчас
-                                <small>Старт — текущие дата и время</small>
-                            </span>
-                        </label>
-                        <label className={`requestForm__mode${form.publishMode === 'scheduled' ? ' is-selected' : ''}`}>
-                            <input
-                                type="radio"
-                                name={fieldId('publishMode')}
-                                value="scheduled"
+                                onClick={() => set({ publishMode: 'now' })}
+                            >
+                                Сейчас
+                            </button>
+                            <button
+                                type="button"
+                                className="requestForm__segment"
+                                aria-pressed={form.publishMode === 'scheduled'}
                                 disabled={disabled}
-                                checked={form.publishMode === 'scheduled'}
-                                onChange={() => set({ publishMode: 'scheduled' })}
-                            />
-                            <span>
+                                onClick={() => set({ publishMode: 'scheduled' })}
+                            >
                                 Запланировать
-                                <small>Выберите дату и время старта</small>
-                            </span>
-                        </label>
+                            </button>
+                        </div>
+                        <p className="requestForm__dateNow">
+                            {form.publishMode === 'scheduled'
+                                ? 'Заявка станет видна студентам с выбранного момента.'
+                                : 'Заявка станет видна студентам сразу после сохранения.'}
+                        </p>
                     </div>
                     {form.publishMode === 'scheduled' ? (
                         <div className="requestForm__dateGroup">
@@ -329,14 +338,10 @@ const RecruitmentRequestForm = ({
                                     value={form.publishedFrom}
                                     onChange={(event) => set({ publishedFrom: event.target.value })}
                                 />
-                                <CalendarIcon size={14} />
+                                <CalendarIcon size={16} />
                             </div>
                         </div>
-                    ) : (
-                        <p className="requestForm__dateNow">
-                            Заявка станет видна студентам сразу после публикации.
-                        </p>
-                    )}
+                    ) : null}
                     <div className="requestForm__dateGroup">
                         <label className="requestForm__dateLabel" htmlFor={fieldId('to')}>
                             Дедлайн публикации
@@ -350,7 +355,7 @@ const RecruitmentRequestForm = ({
                                 value={form.publishedTo}
                                 onChange={(event) => set({ publishedTo: event.target.value })}
                             />
-                            <CalendarIcon size={14} />
+                            <CalendarIcon size={16} />
                         </div>
                         <span className="requestForm__dateHint">
                             Необязательно. Должен быть позже начала публикации.

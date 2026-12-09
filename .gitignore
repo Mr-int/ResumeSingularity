@@ -31,5 +31,8 @@ build
 *.sln
 *.sw?
 
+# Local demo data (never commit)
+demo-data/
+
 # Docker
 .dockerignore

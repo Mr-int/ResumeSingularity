@@ -1,5 +1,4 @@
-import { apiClientJson } from '../utils/apiClient.js';
-import { API_BASE_URL } from '../config/api.js';
+import { apiClientJson, buildApiUrl } from '../utils/apiClient.js';
 import { clearLocalAuth, refreshSession } from './authApi.js';
 import { appPath } from '../utils/appBase.js';
 
@@ -70,7 +69,7 @@ export const patchRecruiter = (recruiterId, body) =>
 const postRecruiterPhotoOnce = (recruiterId, file) => {
     const formData = new FormData();
     formData.append('avatarFile', file);
-    return fetch(`${API_BASE_URL}recruiter/photo/${recruiterId}`, {
+    return fetch(buildApiUrl(`recruiter/photo/${recruiterId}`), {
         method: 'POST',
         credentials: 'include',
         body: formData,
@@ -111,7 +110,7 @@ export const uploadRecruiterPhoto = async (recruiterId, file) => {
 const postStudentPhotoOnce = (studentId, file) => {
     const formData = new FormData();
     formData.append('avatarFile', file);
-    return fetch(`${API_BASE_URL}student/photo/${studentId}`, {
+    return fetch(buildApiUrl(`student/photo/${studentId}`), {
         method: 'POST',
         credentials: 'include',
         body: formData,

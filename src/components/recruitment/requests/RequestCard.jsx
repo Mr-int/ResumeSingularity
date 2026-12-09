@@ -98,7 +98,6 @@ const RequestCard = ({
                             type="button"
                             className="requestsPage__mini"
                             aria-label="Отправить заявку в архив"
-                            title="В архив (удаление на сервере не предусмотрено)"
                             disabled={archiving}
                             onClick={() => onArchive?.(request)}
                         >

@@ -62,6 +62,13 @@
     letter-spacing: 0.24px;
 }
 
+.requestForm__sectionHint {
+    margin: -12px 0 20px;
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
 .requestForm__fields {
     display: grid;
     gap: 16px;
@@ -278,51 +285,50 @@
     margin-bottom: 16px;
 }
 
-.requestForm__publishMode {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 16px;
+.requestForm__publishControl {
+    margin-bottom: 18px;
 }
 
-.requestForm__mode {
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
-    border: 1px solid #41464b;
-    border-radius: 14px;
-    background: #1e1d1d;
-    color: #fff;
-    font-size: 13px;
-    line-height: 1.35;
-    cursor: pointer;
+.requestForm__segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid #33363a;
+    border-radius: 12px;
+    background: #171717;
 }
 
-.requestForm__mode.is-selected {
-    border-color: #8ee9dc;
-    background: rgba(142, 233, 220, 0.1);
-}
-
-.requestForm__mode input {
-    margin-top: 2px;
-    accent-color: #8ee9dc;
-}
-
-.requestForm__mode span {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.requestForm__mode small {
+.requestForm__segment {
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
     color: var(--requestForm-muted);
-    font-size: 11px;
+    font: inherit;
+    font-size: 12px;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    transition: background 0.16s, color 0.16s;
+}
+
+.requestForm__segment:hover:not(:disabled) {
+    color: #fff;
+}
+
+.requestForm__segment[aria-pressed='true'] {
+    background: #2f3236;
+    color: #fff;
+}
+
+.requestForm__segment:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
 
 .requestForm__dateNow {
-    margin: 0 0 16px;
+    margin: 8px 0 0;
     color: var(--requestForm-muted);
     font-size: 12px;
     line-height: 1.4;
@@ -349,12 +355,17 @@
 }
 
 .requestForm__dateWrap input {
-    height: 41px;
-    padding: 0 48px 0 24px;
-    border: 0;
-    background: #171717;
+    height: 44px;
+    padding: 0 44px 0 14px;
+    border: 1px solid #41464b;
+    border-radius: 12px;
+    background: #1a1b1d;
     color: #fff;
     color-scheme: dark;
+}
+
+.requestForm__dateWrap input:focus {
+    border-color: var(--requestForm-accent);
 }
 
 .requestForm__dateWrap input::-webkit-calendar-picker-indicator {
@@ -362,6 +373,15 @@
     width: 22px;
     height: 22px;
     cursor: pointer;
+}
+
+.requestForm__dateWrap svg {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    opacity: 0.6;
 }
 
 .requestForm__calendar {

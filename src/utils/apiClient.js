@@ -27,6 +27,27 @@ const DEBUG_PRESENT_FIELDS = [
 
 let authRedirectInFlight = false;
 
+/**
+ * Схлопывает повторные слэши в базе API, не трогая протокол.
+ * Значение из окружения иногда приходит как `/plt/api//v1/` —
+ * такой URL даёт 404 на PATCH-запросах (например, сохранение анкеты).
+ */
+const normalizeApiBase = (base) => {
+    const value = String(base ?? '');
+    const protocolMatch = value.match(/^([a-z][a-z0-9+.-]*:\/\/)(.*)$/i);
+    const protocol = protocolMatch ? protocolMatch[1] : '';
+    const path = protocolMatch ? protocolMatch[2] : value;
+    const collapsed = path.replace(/\/{2,}/g, '/');
+    return collapsed.endsWith('/') ? `${protocol}${collapsed}` : `${protocol}${collapsed}/`;
+};
+
+/** Собирает URL API без двойных слэшей (`api//v1`) и без ведущего слэша в endpoint. */
+export const buildApiUrl = (endpoint) => {
+    const base = normalizeApiBase(API_BASE_URL);
+    const cleanEndpoint = String(endpoint ?? '').replace(/^\/+/, '');
+    return `${base}${cleanEndpoint}`;
+};
+
 const clearAuthAndRedirect = () => {
     if (authRedirectInFlight) return;
     authRedirectInFlight = true;
@@ -52,7 +73,7 @@ const apiClientJsonRequest = async (endpoint, options = {}, onStatus = null) => 
     const headers = { ...defaultHeaders, ...options.headers };
     const body = options.body;
 
-    const url = `${API_BASE_URL}${endpoint}`;
+    const url = buildApiUrl(endpoint);
 
     try {
         const response = await fetch(url, {

@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ChatIcon } from './icons.jsx';
 import {
     avatarTone,
     formatResponseDate,
@@ -82,10 +81,7 @@ const ResponsesList = ({
                         </span>
                     </div>
 
-                    <time
-                        className="requestsPage__responseDate"
-                        title={dateText ? undefined : 'API не возвращает дату отклика'}
-                    >
+                    <time className="requestsPage__responseDate">
                         {dateText || '—'}
                     </time>
 
@@ -95,21 +91,10 @@ const ResponsesList = ({
                                 Открыть резюме
                             </Link>
                         ) : (
-                            <span className="requestsPage__resumeBtn is-disabled" title="API не вернул studentId">
+                            <span className="requestsPage__resumeBtn is-disabled">
                                 Резюме недоступно
                             </span>
                         )}
-                        {studentIdText ? (
-                            <button
-                                type="button"
-                                className="requestsPage__messageBtn"
-                                disabled
-                                aria-label={`Чат со студентом ${name} пока недоступен`}
-                                title="Чаты ещё не реализованы в приложении"
-                            >
-                                <ChatIcon />
-                            </button>
-                        ) : null}
 
                         {canDecide ? (
                             <div className="requestsPage__decision">
