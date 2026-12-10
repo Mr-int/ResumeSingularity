@@ -68,6 +68,14 @@ const RecruitmentRequestPage = () => {
     const role = getStoredRole();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
+    const handleCatalogBack = () => {
+        if (location.key !== 'default') {
+            navigate(-1);
+            return;
+        }
+
+        navigate('/recruitment-requests');
+    };
     const [cardId, setCardId] = useState(null);
     const [cardReady, setCardReady] = useState(false);
     const [request, setRequest] = useState(null);
@@ -578,7 +586,11 @@ const RecruitmentRequestPage = () => {
                 </main>
             ) : (
             <main className="catalog__main catalog__main--detail">
-                <p><Link className="catalog__back" to="/recruitment-requests">← Лента предложений</Link></p>
+                <p>
+                    <button type="button" className="catalog__back" onClick={handleCatalogBack}>
+                        ← {isRecruiter ? 'В ленту заявок' : 'Назад'}
+                    </button>
+                </p>
 
                 {error ? <p className="catalog__error" role="alert">{error}</p> : null}
                 {error ? (

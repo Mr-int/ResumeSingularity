@@ -515,11 +515,18 @@
 }
 
 .catalog__main--detail > p .catalog__back {
+    appearance: none;
+    background: transparent;
     border-bottom: 0;
-    padding-bottom: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    padding: 0;
     color: var(--catalog-muted);
+    cursor: pointer;
     font-family: 'StratosSemiLight', sans-serif;
     font-size: 20px;
+    text-align: left;
 }
 
 .catalog__detailResponsesHeading {
