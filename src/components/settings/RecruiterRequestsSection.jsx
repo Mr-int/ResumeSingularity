@@ -1,69 +1,110 @@
-import React, { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getAllSpecialities } from '../../services/studentApi.js';
+import { filterRecruitmentRequests, listCatalogCities } from '../../services/recruitmentApi.js';
+import {
+    deadlineText,
+    requestCity,
+    requestKind,
+    requestStatusMeta,
+    requestTitle,
+    studentsText,
+} from '../recruitment/requests/requestUtils.js';
+import '../../pages/requestsPage.css';
 
-const RESULT_LABELS = {
-    CREATION: 'Создана',
-    SYNC: 'Синхронизация',
-    WAITING: 'Ожидание',
-    EXPECTATION: 'Ожидает ответа',
-    STUDENT_CONFIRMED: 'Подтверждена студентом',
-    RECRUITER_CONFIRMED: 'Подтверждена рекрутером',
-    SUCCESS: 'Успешно',
-    REFUSAL: 'Отклонена',
-};
+const MAX_PREVIEW_REQUESTS = 4;
 
-const RecruiterRequestsSection = ({ recruiterId: _recruiterId }) => {
-    const [requests] = useState([]);
-    const [students] = useState({});
-    const [loading] = useState(false);
-    const [error] = useState('');
+const RecruiterRequestsSection = ({ recruiterId }) => {
+    const [requests, setRequests] = useState([]);
+    const [specialities, setSpecialities] = useState([]);
+    const [cities, setCities] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        setError('');
+        const [requestResult, specialityResult, cityResult] = await Promise.allSettled([
+            filterRecruitmentRequests({ page: 0, size: 100 }),
+            getAllSpecialities(),
+            listCatalogCities(),
+        ]);
+
+        if (requestResult.status === 'rejected') {
+            setRequests([]);
+            setError('Не удалось загрузить заявки.');
+        } else {
+            const ownRequests = (requestResult.value.data || []).filter(
+                (request) => String(request?.recruiterId ?? '') === String(recruiterId ?? ''),
+            );
+            setRequests(ownRequests.slice(0, MAX_PREVIEW_REQUESTS));
+        }
+
+        setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
+        setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
+        setLoading(false);
+    }, [recruiterId]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
 
     return (
-        <section className="accountPage__card">
-            <h2 className="accountPage__cardTitle">Мои заявки студентам</h2>
-            {loading && <p className="accountPage__muted">Загрузка…</p>}
+        <section className="accountPage__card accountPage__requests">
+            <header className="accountPage__requestsHeader">
+                <h2 className="accountPage__cardTitle">Мои заявки</h2>
+                <Link className="requestsPage__create accountPage__requestsAll" to="/recruitment-requests">
+                    Все заявки
+                </Link>
+            </header>
+
+            {loading ? <p className="accountPage__muted" role="status">Загрузка заявок…</p> : null}
             {error ? (
                 <div className="accountPage__error" role="alert">
-                    {error}
+                    <p>{error}</p>
+                    <button type="button" className="accountPage__requestsRetry" onClick={load}>Повторить</button>
                 </div>
             ) : null}
-            {!loading && requests.length === 0 && (
-                <p className="accountPage__text">Заявок пока нет.</p>
-            )}
-            <ul className="accountPage__requestList">
-                {requests.map((req) => {
-                    const s = students[req.studentId];
-                    const name = s
-                        ? `${s.firstName || ''} ${s.lastName || ''}`.trim() || 'Студент'
-                        : 'Студент';
-                    return (
-                        <li key={req.id} className="accountPage__requestItem">
-                            <div className="accountPage__requestHead">
-                                <strong>{name}</strong>
-                                <span className="accountPage__requestStatus">
-                                    {RESULT_LABELS[req.result] || req.result || '—'}
-                                </span>
-                            </div>
-                            {req.appChatId ? (
-                                <Link
-                                    to={`/chats?chatId=${encodeURIComponent(req.appChatId)}`}
-                                    className="accountPage__settingsNavLink"
-                                >
-                                    Открыть чат
-                                </Link>
-                            ) : null}
-                        </li>
-                    );
-                })}
-            </ul>
-            <a
-                className="accountPage__requestBtn"
-                href="https://docs.google.com/forms/d/e/1FAIpQLScFrsm1Vt04Y-rsjeapoDDsl4URtwsCMaZ_kFNRGxZ82oM5HQ/viewform"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
-                Оставить заявку
-            </a>
+
+            {!loading && !error && requests.length === 0 ? (
+                <div className="accountPage__requestsEmpty">
+                    <p className="accountPage__text">Заявок пока нет.</p>
+                    <Link className="requestsPage__emptyCreate" to="/recruitment-requests/new">Создать заявку</Link>
+                </div>
+            ) : null}
+
+            {!loading && !error && requests.length > 0 ? (
+                <div className="accountPage__requestGrid">
+                    {requests.map((request) => {
+                        const status = requestStatusMeta(request.status);
+                        return (
+                            <Link
+                                key={request.id}
+                                className="requestsPage__card accountPage__requestCard"
+                                to={`/recruitment-requests/${encodeURIComponent(String(request.id))}`}
+                            >
+                                <div className="requestsPage__cardTop">
+                                    <span className="requestsPage__kind">{requestKind(request)}</span>
+                                    <span className={`requestsPage__status requestsPage__status--${status.tone}`}>
+                                        {status.label}
+                                    </span>
+                                </div>
+                                <div className="requestsPage__cardBody">
+                                    <h3 className="requestsPage__cardTitle">{requestTitle(request, specialities)}</h3>
+                                    <div className="requestsPage__meta">
+                                        <span>{requestCity(request, cities)}</span>
+                                        <span>{studentsText(request)}</span>
+                                        <span>{deadlineText(request)}</span>
+                                    </div>
+                                </div>
+                                <div className="requestsPage__cardBottom">
+                                    <span className="requestsPage__responsesLink">Открыть заявку →</span>
+                                </div>
+                            </Link>
+                        );
+                    })}
+                </div>
+            ) : null}
         </section>
     );
 };

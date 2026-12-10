@@ -21,7 +21,9 @@ const seed = {
         publicProfileConsent: true, imagePath: 'demo/student.svg',
     }],
     recruiters: [{
-        id: 'demo-recruiter-1', companyName: 'Контур', email: 'partner.demo@example.test',
+        id: 'demo-recruiter-1', firstName: 'Алексей', lastName: 'Смирнов', middleName: 'Игоревич',
+        companyName: 'Контур', email: 'partner.demo@example.test', phoneNumber: '+79990000001',
+        telegramUsername: '@partner_demo',
         username: 'partner.demo', city: 'Екатеринбург', cooperationFormat: 'INTERNSHIP',
         bio: 'Продуктовая команда, которая помогает студентам начинать карьеру на реальных задачах.',
     }],
@@ -86,8 +88,16 @@ async function handleOfflineRequest(input, init = {}) {
 
     const user = currentUser(data);
     if (!user) return json({ message: 'Требуется вход' }, 401);
-    if (path === 'student/me') return json(data.students.find((item) => item.id === user.id) || {});
-    if (path === 'recruiter/me') return json(data.recruiters.find((item) => item.id === user.id) || {});
+    if (path === 'student/me') {
+        if (String(user.role).toUpperCase() !== 'STUDENT') return json({ message: 'Нет профиля студента' }, 403);
+        const student = data.students.find((item) => item.id === user.id);
+        return student ? json(student) : json({ message: 'Профиль студента не найден' }, 404);
+    }
+    if (path === 'recruiter/me') {
+        if (String(user.role).toUpperCase() !== 'RECRUITER') return json({ message: 'Нет профиля партнёра' }, 403);
+        const recruiter = data.recruiters.find((item) => item.id === user.id);
+        return recruiter ? json(recruiter) : json({ message: 'Профиль партнёра не найден' }, 404);
+    }
     if (path === 'speciality/filter' || path === 'speciality') return json(page(data.specialities, requestUrl));
     if (path === 'skill/filter') return json(page(data.skills, requestUrl));
     if (path === 'city/filter') return json(page(data.cities, requestUrl));
@@ -129,6 +139,15 @@ async function handleOfflineRequest(input, init = {}) {
 export function installOfflineDemo() {
     if (!import.meta.env.DEV || import.meta.env.MODE !== 'demo') return;
     if (!localStorage.getItem(STATE_KEY)) writeState(clone(seed));
+    const state = readState();
+    const demoRecruiter = state.recruiters?.find((item) => item.id === 'demo-recruiter-1');
+    const seedRecruiter = seed.recruiters[0];
+    if (demoRecruiter) {
+        ['firstName', 'lastName', 'middleName', 'phoneNumber', 'telegramUsername'].forEach((field) => {
+            if (!demoRecruiter[field]) demoRecruiter[field] = seedRecruiter[field];
+        });
+        writeState(state);
+    }
     const nativeFetch = window.fetch.bind(window);
     window.fetch = (input, init) => {
         const requestUrl = typeof input === 'string' ? input : input?.url || '';
