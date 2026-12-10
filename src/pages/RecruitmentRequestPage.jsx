@@ -38,8 +38,9 @@ import {
     writeRequestDraft,
 } from '../utils/recruitmentDraft.js';
 import { userFacingError } from '../utils/userFacingError.js';
-import { isRequestExpired } from '../components/recruitment/requests/requestUtils.js';
+import { isRequestExpired, isRequestNotStarted } from '../components/recruitment/requests/requestUtils.js';
 import './catalog.css';
+import './requestsPage.css';
 
 const readyLabel = (value) => {
     if (value === true) return 'Да';
@@ -199,8 +200,14 @@ const RecruitmentRequestPage = () => {
     const draft = requestStatus === 'DRAFT';
     const archived = requestStatus === 'ARCHIVED';
     const expired = isRequestExpired(request);
-    const open = requestStatus === 'OPEN' && !expired;
+    const notStarted = isRequestNotStarted(request);
+    const open = requestStatus === 'OPEN' && !expired && !notStarted;
+    const editMode = canManage && !archived && (draft || editing);
     const needed = Number(request?.studentCount) || 0;
+
+    useEffect(() => {
+        if (editMode) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, [editMode]);
 
     useEffect(() => {
         if (!canManage || !expired || expiredCloseAttemptedRef.current.has(String(id))) return undefined;
@@ -482,8 +489,47 @@ const RecruitmentRequestPage = () => {
     }
 
     return (
-        <div className="catalog">
+        <div className={`catalog${editMode ? ' requestsPage' : ''}`}>
             <Header />
+            {editMode ? (
+                <main className="requestsPage__main">
+                    <Link className="requestsPage__back" to="/recruitment-requests">← Вернуться к заявкам</Link>
+                    <h1 className="requestsPage__createTitle">
+                        {draft ? 'Черновик заявки' : 'Редактировать заявку'}
+                    </h1>
+                    {form ? (
+                        <form onSubmit={handleSave} noValidate={draft}>
+                            <RecruitmentRequestForm
+                                form={form}
+                                onChange={setForm}
+                                specialities={specialities}
+                                cities={cities}
+                                skills={skills}
+                                disabled={saving}
+                                allowIncomplete={draft}
+                                error={error}
+                                notice={notice}
+                                actions={(
+                                    <>
+                                        <button type="submit" className="requestForm__primaryAction" disabled={saving}>
+                                            {saving ? 'Сохранение…' : draft ? 'Сохранить черновик' : 'Сохранить'}
+                                        </button>
+                                        {draft ? (
+                                            <button type="button" className="requestForm__draftAction" disabled={saving} onClick={handlePublish}>
+                                                Сохранить и опубликовать
+                                            </button>
+                                        ) : (
+                                            <button type="button" className="requestForm__draftAction" disabled={saving} onClick={() => setEditing(false)}>
+                                                Отмена
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                            />
+                        </form>
+                    ) : null}
+                </main>
+            ) : (
             <main className="catalog__main catalog__main--detail">
                 <p><Link className="catalog__back" to="/recruitment-requests">← Лента предложений</Link></p>
 
@@ -584,47 +630,6 @@ const RecruitmentRequestPage = () => {
                             </section>
                         ) : null}
 
-                        {canManage && !archived && form && (draft || editing) ? (
-                            <section className="catalog__block catalog__detailEdit">
-                                <h2 className="catalog__blockTitle">
-                                    {draft ? 'Черновик — можно сохранить неполным' : 'Редактирование'}
-                                </h2>
-                                <form onSubmit={handleSave} noValidate={draft}>
-                                    <RecruitmentRequestForm
-                                        form={form}
-                                        onChange={setForm}
-                                        specialities={specialities}
-                                        cities={cities}
-                                        skills={skills}
-                                        disabled={saving}
-                                        allowIncomplete={draft}
-                                        actions={(
-                                            <>
-                                                <button
-                                                    type="submit"
-                                                    className="requestForm__primaryAction"
-                                                    disabled={saving}
-                                                >
-                                                    {saving
-                                                        ? 'Сохранение…'
-                                                        : draft ? 'Сохранить черновик' : 'Сохранить'}
-                                                </button>
-                                                {draft ? (
-                                                    <button
-                                                        type="button"
-                                                        className="requestForm__draftAction"
-                                                        disabled={saving}
-                                                        onClick={handlePublish}
-                                                    >
-                                                        Сохранить и опубликовать
-                                                    </button>
-                                                ) : null}
-                                            </>
-                                        )}
-                                    />
-                                </form>
-                            </section>
-                        ) : null}
                         </div>
 
                         {canManage ? (
@@ -638,6 +643,7 @@ const RecruitmentRequestPage = () => {
                     </article>
                 ) : null}
             </main>
+            )}
         </div>
     );
 };

@@ -60,6 +60,7 @@ const Header = ({
     // localStorage — только кэш; источник роли — серверный GET /auth/me.
     const [role, setRole] = useState(() => (isAuthenticated() ? getStoredRole() : null));
     const isRecruiter = role === 'RECRUITER';
+    const isStudent = role === 'STUDENT';
 
     const routeActiveId = navIdFromLocation(location.pathname, location.hash);
 
@@ -255,6 +256,7 @@ const Header = ({
                 // Студенческий Header сохраняет прежние подписи и пункты.
                 if (isRecruiter && item.id === 'career') label = 'Центр работодателя';
                 if (isRecruiter && item.id === 'requests') label = 'Мои заявки';
+                if (isStudent && item.id === 'requests') label = 'Предложения';
 
                 return {
                     ...item,
@@ -263,7 +265,7 @@ const Header = ({
                     disabled,
                 };
             });
-    }, [navItems, currentActive, resumeComplete, isAuthed, isRecruiter]);
+    }, [navItems, currentActive, resumeComplete, isAuthed, isRecruiter, isStudent]);
 
     const goAuthed = (path) => {
         if (isAuthenticated()) {

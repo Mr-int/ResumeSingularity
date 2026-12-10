@@ -94,7 +94,12 @@ async function handleOfflineRequest(input, init = {}) {
     if (path === 'student/cardsFilter' || path === 'student/filter') return json(page(data.students, requestUrl));
     if (path === 'projects/filter') return json(page(data.projects, requestUrl));
     if (path === 'projects/demo-project-1') return json(data.projects[0]);
-    if (path === 'recruitment-requests/filter') return json(page(data.requests, requestUrl));
+    if (path === 'recruitment-requests/filter') {
+        const requests = payload.status
+            ? data.requests.filter((item) => item.status === payload.status)
+            : data.requests;
+        return json(page(requests, requestUrl));
+    }
     if (path === 'recruitment-requests' && method === 'POST') {
         const item = { ...payload, id: `demo-request-${Date.now()}`, recruiterId: user.id, status: 'OPEN' };
         data.requests.push(item); writeState(data); return json(item, 201);

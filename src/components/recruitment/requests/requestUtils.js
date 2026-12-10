@@ -93,6 +93,16 @@ export function isRequestExpired(request, now = new Date()) {
     return deadlineDate < today;
 }
 
+export function isRequestNotStarted(request, now = new Date()) {
+    if (String(request?.status || '').toUpperCase() !== 'OPEN' || !request?.publishedFrom) return false;
+    const match = String(request.publishedFrom).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return false;
+    const [, year, month, day] = match;
+    const startDate = `${year}-${month}-${day}`;
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return startDate > today;
+}
+
 export function deadlineText(request) {
     if (!request?.publishedTo) return 'Бессрочно';
     return `Набор до ${formatDate(request.publishedTo)}`;

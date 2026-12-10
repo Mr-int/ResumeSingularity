@@ -21,7 +21,7 @@ import {
 } from './catalogFormat.js';
 import './catalog.css';
 import { userFacingError } from '../utils/userFacingError.js';
-import { isRequestExpired } from '../components/recruitment/requests/requestUtils.js';
+import { isRequestExpired, isRequestNotStarted } from '../components/recruitment/requests/requestUtils.js';
 
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -31,6 +31,32 @@ const FILTERS = [
     { id: 'CLOSED', label: 'Закрытые' },
     { id: 'ARCHIVED', label: 'Архив' },
 ];
+
+async function loadStudentRequests() {
+    const firstPage = await filterRecruitmentRequests({ status: 'OPEN', page: 0, size: 100 });
+    const pages = [firstPage];
+    const totalPages = Math.max(1, firstPage.totalPages || 1);
+
+    for (let firstPageNumber = 1; firstPageNumber < totalPages; firstPageNumber += 5) {
+        const pageNumbers = Array.from(
+            { length: Math.min(5, totalPages - firstPageNumber) },
+            (_, index) => firstPageNumber + index,
+        );
+        pages.push(...await Promise.all(pageNumbers.map((pageNumber) => (
+            filterRecruitmentRequests({ status: 'OPEN', page: pageNumber, size: 100 })
+        ))));
+    }
+
+    const rows = pages.flatMap((page) => page.data || [])
+        .filter((row) => !isRequestExpired(row) && !isRequestNotStarted(row));
+    return {
+        data: rows,
+        page: 0,
+        size: PAGE_SIZE,
+        totalElements: rows.length,
+        totalPages: Math.ceil(rows.length / PAGE_SIZE),
+    };
+}
 
 const StudentRequestsPage = () => {
     const role = getStoredRole();
@@ -59,11 +85,9 @@ const StudentRequestsPage = () => {
 
         // Справочники необязательны: их недоступность не должна ломать список.
         const [pageResult, specialityResult, cityResult, skillResult] = await Promise.allSettled([
-            filterRecruitmentRequests({
-                status: isRecruiter ? status || undefined : 'OPEN',
-                page,
-                size: PAGE_SIZE,
-            }),
+            isRecruiter
+                ? filterRecruitmentRequests({ status: status || undefined, page, size: PAGE_SIZE })
+                : loadStudentRequests(),
             getAllSpecialities(),
             listCatalogCities(),
             getAllSkills(),
@@ -138,7 +162,9 @@ const StudentRequestsPage = () => {
         }
     }
 
-    const rows = (result?.data || []).filter((row) => !isRequestExpired(row));
+    const rows = isRecruiter
+        ? result?.data || []
+        : (result?.data || []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
     return (
         <div className="catalog">
@@ -147,7 +173,7 @@ const StudentRequestsPage = () => {
                 <header className="catalog__head">
                     <div className="catalog__headText">
                         <p className="catalog__eyebrow">Набор</p>
-                        <h1 className="catalog__title">{isRecruiter ? 'Мои заявки' : 'Заявки'}</h1>
+                        <h1 className="catalog__title">{isRecruiter ? 'Мои заявки' : isStudent ? 'Предложения' : 'Заявки'}</h1>
                         <p className="catalog__lead">
                             {isRecruiter
                                 ? 'Заявки вашей компании: черновики, открытые, закрытые и архив.'
@@ -262,7 +288,7 @@ const StudentRequestsPage = () => {
                         >
                             Назад
                         </button>
-                        <span>Стр. {(result?.page ?? page) + 1} из {result.totalPages} · {result.totalElements}</span>
+                        <span>Стр. {(isRecruiter ? result?.page ?? page : page) + 1} из {result.totalPages} · {result.totalElements}</span>
                         <button
                             type="button"
                             className="catalog__btn catalog__btn--ghost"
