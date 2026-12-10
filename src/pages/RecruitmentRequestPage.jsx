@@ -6,11 +6,13 @@ import { getStoredRole } from '../services/authApi.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
+    acceptRecruitmentResponse,
     closeRecruitmentRequest,
     getRecruitmentRequest,
     listCatalogCities,
     listRecruitmentResponses,
     publishRecruitmentDraft,
+    rejectRecruitmentResponse,
     respondToRecruitment,
     updateRecruitmentRequest,
 } from '../services/recruitmentApi.js';
@@ -38,7 +40,16 @@ import {
     writeRequestDraft,
 } from '../utils/recruitmentDraft.js';
 import { userFacingError } from '../utils/userFacingError.js';
-import { isRequestExpired, isRequestNotStarted } from '../components/recruitment/requests/requestUtils.js';
+import {
+    avatarTone,
+    formatResponseDate,
+    isRequestExpired,
+    isRequestNotStarted,
+    responseDateValue,
+    responseStatusMeta,
+    studentInitials,
+    studentName,
+} from '../components/recruitment/requests/requestUtils.js';
 import './catalog.css';
 import './requestsPage.css';
 
@@ -70,6 +81,8 @@ const RecruitmentRequestPage = () => {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
+    const [busyResponseId, setBusyResponseId] = useState(null);
+    const [responseActionError, setResponseActionError] = useState('');
     const [editing, setEditing] = useState(false);
     const generation = useRef(0);
     const expiredCloseAttemptedRef = useRef(new Set());
@@ -203,6 +216,7 @@ const RecruitmentRequestPage = () => {
     const notStarted = isRequestNotStarted(request);
     const open = requestStatus === 'OPEN' && !expired && !notStarted;
     const editMode = canManage && !archived && (draft || editing);
+    const acceptedResponses = responses.filter((response) => String(response?.status || '').toUpperCase() === 'ACCEPTED').length;
     const needed = Number(request?.studentCount) || 0;
 
     useEffect(() => {
@@ -488,6 +502,39 @@ const RecruitmentRequestPage = () => {
         }
     }
 
+    async function handleResponseDecision(response, accept) {
+        if (!canManage || !open || !response?.id) return;
+        if (String(response.status || '').toUpperCase() !== 'PENDING') return;
+        if (accept && needed > 0 && acceptedResponses >= needed) {
+            setResponseActionError('Все места по заявке уже заняты');
+            return;
+        }
+
+        setBusyResponseId(String(response.id));
+        setResponseActionError('');
+        setNotice('');
+        try {
+            if (accept) {
+                await acceptRecruitmentResponse(id, response.id);
+            } else {
+                await rejectRecruitmentResponse(id, response.id);
+            }
+            setResponses((current) => current.map((item) => (
+                String(item.id) === String(response.id)
+                    ? { ...item, status: accept ? 'ACCEPTED' : 'REJECTED' }
+                    : item
+            )));
+            setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
+        } catch (decisionError) {
+            setResponseActionError(userFacingError(
+                decisionError,
+                accept ? 'Не удалось принять отклик' : 'Не удалось отклонить отклик',
+            ));
+        } finally {
+            setBusyResponseId(null);
+        }
+    }
+
     return (
         <div className={`catalog${editMode ? ' requestsPage' : ''}`}>
             <Header />
@@ -635,8 +682,88 @@ const RecruitmentRequestPage = () => {
                         {canManage ? (
                             <aside className="catalog__detailRight">
                                 <h2 className="catalog__detailResponsesHeading">Отклики</h2>
-                                <section className="catalog__block catalog__detailResponses catalog__detailResponses--empty" aria-label="Отклики">
-                                    <p className="catalog__detailResponsesEmpty">Пока нет откликов</p>
+                                <section
+                                    className={`catalog__block catalog__detailResponses${responsesLoaded && responses.length === 0 ? ' catalog__detailResponses--empty' : ''}${responsesLoaded && responses.length > 0 ? ' catalog__detailResponses--filled' : ''}`}
+                                    aria-label="Отклики"
+                                >
+                                    {responseActionError ? (
+                                        <p className="catalog__detailResponseError" role="alert">{responseActionError}</p>
+                                    ) : null}
+                                    {!responsesLoaded ? (
+                                        <div className="catalog__detailResponsesState" role={loading ? 'status' : 'alert'}>
+                                            <p>{loading ? 'Загрузка откликов…' : 'Не удалось загрузить отклики'}</p>
+                                            {!loading ? (
+                                                <button type="button" className="catalog__detailResponsesRetry" onClick={load}>
+                                                    Повторить
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                    ) : responses.length === 0 ? (
+                                        <p className="catalog__detailResponsesEmpty">Пока нет откликов</p>
+                                    ) : (
+                                        <ul className="catalog__detailResponseList">
+                                            {responses.map((response, index) => {
+                                                const status = responseStatusMeta(response?.status);
+                                                const name = studentName(response);
+                                                const studentId = response?.studentId;
+                                                const date = formatResponseDate(responseDateValue(response));
+                                                const studentPath = studentId == null
+                                                    ? null
+                                                    : `/profile/${encodeURIComponent(String(studentId))}`;
+                                                return (
+                                                    <li key={response?.id ?? `${studentId ?? 'student'}-${index}`} className="catalog__detailResponseItem">
+                                                        <span className={`catalog__detailResponseAvatar catalog__detailResponseAvatar--${avatarTone(studentId || name)}`}>
+                                                            {studentInitials(response)}
+                                                        </span>
+                                                        <div className="catalog__detailResponseInfo">
+                                                            {studentPath ? (
+                                                                <Link className="catalog__detailResponseName" to={studentPath}>{name}</Link>
+                                                            ) : (
+                                                                <span className="catalog__detailResponseName">{name}</span>
+                                                            )}
+                                                            <span className="catalog__detailResponseSpeciality">
+                                                                {response?.speciality || response?.specialityName || 'Специальность не указана'}
+                                                            </span>
+                                                        </div>
+                                                        <div className="catalog__detailResponseMeta">
+                                                            <span className={`catalog__detailResponseStatus catalog__detailResponseStatus--${status.tone}`}>
+                                                                {status.label}
+                                                            </span>
+                                                            {date ? <time className="catalog__detailResponseDate">{date}</time> : null}
+                                                        </div>
+                                                        {String(response?.status || '').toUpperCase() === 'PENDING' && open ? (
+                                                            <div className="catalog__detailResponseActions">
+                                                                <button
+                                                                    type="button"
+                                                                    className="catalog__detailResponseAction catalog__detailResponseAction--accept"
+                                                                    aria-label="Принять отклик"
+                                                                    title={needed > 0 && acceptedResponses >= needed ? 'Все места заняты' : 'Принять'}
+                                                                    disabled={busyResponseId != null || (needed > 0 && acceptedResponses >= needed)}
+                                                                    onClick={() => handleResponseDecision(response, true)}
+                                                                >
+                                                                    {busyResponseId === String(response.id) ? '…' : (
+                                                                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>
+                                                                    )}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="catalog__detailResponseAction catalog__detailResponseAction--reject"
+                                                                    aria-label="Отклонить отклик"
+                                                                    title="Отклонить"
+                                                                    disabled={busyResponseId != null}
+                                                                    onClick={() => handleResponseDecision(response, false)}
+                                                                >
+                                                                    {busyResponseId === String(response.id) ? '…' : (
+                                                                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+                                                                    )}
+                                                                </button>
+                                                            </div>
+                                                        ) : null}
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    )}
                                 </section>
                             </aside>
                         ) : null}
