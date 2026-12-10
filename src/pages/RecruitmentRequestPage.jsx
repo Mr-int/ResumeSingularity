@@ -223,6 +223,7 @@ const RecruitmentRequestPage = () => {
     const expired = isRequestExpired(request);
     const notStarted = isRequestNotStarted(request);
     const open = requestStatus === 'OPEN' && !expired && !notStarted;
+    const canReviewResponses = canManage && !draft && !archived;
     const editMode = canManage && !archived && (draft || editing);
     const acceptedResponses = responses.filter((response) => String(response?.status || '').toUpperCase() === 'ACCEPTED').length;
     const needed = Number(request?.studentCount) || 0;
@@ -511,7 +512,7 @@ const RecruitmentRequestPage = () => {
     }
 
     async function handleResponseDecision(response, accept) {
-        if (!canManage || !open || !response?.id) return;
+        if (!canReviewResponses || !response?.id) return;
         if (String(response.status || '').toUpperCase() !== 'PENDING') return;
         if (accept && needed > 0 && acceptedResponses >= needed) {
             setResponseActionError('Все места по заявке уже заняты');
@@ -743,7 +744,7 @@ const RecruitmentRequestPage = () => {
                                                             </span>
                                                             {date ? <time className="catalog__detailResponseDate">{date}</time> : null}
                                                         </div>
-                                                        {String(response?.status || '').toUpperCase() === 'PENDING' && open ? (
+                                                        {String(response?.status || '').toUpperCase() === 'PENDING' && canReviewResponses ? (
                                                             <div className="catalog__detailResponseActions">
                                                                 <button
                                                                     type="button"
