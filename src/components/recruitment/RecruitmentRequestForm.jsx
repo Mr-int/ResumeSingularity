@@ -317,28 +317,28 @@ const RecruitmentRequestForm = ({
                             <DateTimePicker
                                 id={fieldId('from')}
                                 value={form.publishedFrom}
+                                placeholder="Выберите дату начала"
                                 disabled={disabled}
                                 onChange={(value) => set({ publishedFrom: value })}
                             />
                         </div>
                     ) : null}
-                    {form.publishMode === 'scheduled' ? (
-                        <div className="requestForm__dateGroup">
-                            <label className="requestForm__dateLabel" htmlFor={fieldId('to')}>
-                                Дедлайн публикации
-                            </label>
-                            <DateTimePicker
-                                id={fieldId('to')}
-                                value={form.publishedTo}
-                                disabled={disabled}
-                                minDate={form.publishedFrom?.slice(0, 10) || ''}
-                                onChange={(value) => set({ publishedTo: value })}
-                            />
-                            <span className="requestForm__dateHint">
-                                Необязательно. Должен быть позже начала публикации.
-                            </span>
-                        </div>
-                    ) : null}
+                    <div className="requestForm__dateGroup">
+                        <label className="requestForm__dateLabel" htmlFor={fieldId('to')}>
+                            Дата окончания публикации
+                        </label>
+                        <DateTimePicker
+                            id={fieldId('to')}
+                            value={form.publishedTo}
+                            disabled={disabled}
+                            minDate={form.publishMode === 'scheduled' ? form.publishedFrom?.slice(0, 10) || '' : ''}
+                            placeholder="Выберите последний день"
+                            onChange={(value) => set({ publishedTo: value })}
+                        />
+                        <span className="requestForm__dateHint">
+                            Необязательно. В выбранную дату заявка доступна до конца дня.
+                        </span>
+                    </div>
 
                     <p className="requestForm__publicationHint">
                         Название карточки берётся из поля «Название заявки», а если оно не заполнено —

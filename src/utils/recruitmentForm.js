@@ -5,27 +5,35 @@
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+const isValidDatePart = (value) => {
+    const match = String(value || '').match(LOCAL_DATE);
+    if (!match) return false;
+    const [, yearText, monthText, dayText] = match;
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const day = Number(dayText);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year
+        && date.getMonth() === month - 1
+        && date.getDate() === day;
+};
 
 export function fromApiDateTime(value) {
     if (!value) return '';
     const text = String(value);
-    if (!LOCAL_DATE_TIME.test(text)) return '';
-    return text.slice(0, 16);
+    const date = text.slice(0, 10);
+    return isValidDatePart(date) ? date : '';
 }
 
-export function toApiDateTime(value) {
+export function toApiDateTime(value, { endOfDay = false } = {}) {
     if (value == null) return null;
     const text = String(value).trim();
     if (!text) return null;
-    if (!LOCAL_DATE_TIME.test(text)) return null;
-
-    // datetime-local хранит локальное время без зоны — не преобразуем его в UTC,
-    // чтобы сервер получил те же часы, которые выбрал пользователь.
-    const withSeconds = text.length === 16 ? `${text}:00` : text.slice(0, 19);
-    const date = new Date(withSeconds);
-    if (Number.isNaN(date.getTime())) return null;
-    return withSeconds;
+    const date = text.slice(0, 10);
+    if (!isValidDatePart(date)) return null;
+    return `${date}T${endOfDay ? '23:59:59' : '00:00:00'}`;
 }
 
 const idsFrom = (value) =>
@@ -36,11 +44,10 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
-/** Значение для input[type=datetime-local] в локальном часовом поясе. */
-export function nowLocalDateTime(date = new Date()) {
+const localDateString = (date = new Date()) => {
     const pad = (value) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
 /** Оставлено для совместимости со старыми импортами; «Сейчас» не требует даты. */
 export function withImmediateStart(form) {
@@ -88,8 +95,10 @@ export function formFromRequest(row) {
     if (row?.readyToRequestStudents === false) ready = 'no';
 
     const count = Number(row?.studentCount);
+    const publishedFrom = fromApiDateTime(row?.publishedFrom);
+    const today = localDateString();
     return {
-        companyName: row?.title ?? row?.requestTitle ?? row?.companyName ?? '',
+        companyName: row?.companyName ?? row?.requestTitle ?? row?.title ?? '',
         tasks: row?.tasks ?? '',
         qualificationRequirements: row?.qualificationRequirements ?? '',
         workConditions: row?.workConditions ?? '',
@@ -98,8 +107,8 @@ export function formFromRequest(row) {
         readyToRequestStudents: ready,
         scheduleNote: row?.scheduleNote ?? '',
         extraInfo: row?.extraInfo ?? '',
-        publishMode: row?.publishedFrom ? 'scheduled' : 'now',
-        publishedFrom: fromApiDateTime(row?.publishedFrom),
+        publishMode: publishedFrom > today ? 'scheduled' : 'now',
+        publishedFrom,
         publishedTo: fromApiDateTime(row?.publishedTo),
         specialityIds: idsFrom(row?.specialityIds),
         cityIds: idsFrom(row?.cityIds),
@@ -123,7 +132,8 @@ function buildPayload(source, { draft }) {
     const skillIds = [...new Set(idsFrom(source.skillIds))];
     const publishedFromInput = toApiDateTime(source.publishedFrom);
     const publishedFrom = source.publishMode === 'scheduled' ? publishedFromInput : null;
-    const publishedTo = toApiDateTime(source.publishedTo);
+    const publishedTo = toApiDateTime(source.publishedTo, { endOfDay: true });
+    const today = localDateString();
 
     if (source.publishedFrom && !publishedFromInput) {
         throw new Error('Проверьте дату начала публикации');
@@ -132,9 +142,15 @@ function buildPayload(source, { draft }) {
         throw new Error('Проверьте дату окончания публикации');
     }
     if (!draft && source.publishMode === 'scheduled' && !publishedFrom) {
-        throw new Error('Укажите дату и время начала публикации');
+        throw new Error('Укажите дату начала публикации');
     }
-    if (publishedFromInput && publishedTo && publishedFromInput > publishedTo) {
+    if (!draft && publishedFrom && publishedFrom.slice(0, 10) < today) {
+        throw new Error('Дата начала публикации не может быть в прошлом');
+    }
+    if (!draft && publishedTo && publishedTo.slice(0, 10) < today) {
+        throw new Error('Дата окончания публикации не может быть в прошлом');
+    }
+    if (publishedFrom && publishedTo && publishedFrom > publishedTo) {
         throw new Error('Начало публикации позже её конца');
     }
 
@@ -164,9 +180,7 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
-        // Отправляем оба имени поля: title — актуальный контракт, companyName —
-        // обратная совместимость со старыми версиями API.
-        title: optionalText(source.companyName),
+        // API заявки хранит пользовательское название в поле companyName.
         companyName: optionalText(source.companyName),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,

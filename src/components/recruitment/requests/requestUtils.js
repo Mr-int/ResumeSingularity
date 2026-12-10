@@ -40,10 +40,7 @@ export const requestKind = (request) => (
 );
 
 export function requestTitle(request, specialities = []) {
-    // В контракте заявки нет отдельного title: единственное название —
-    // companyName. Оно должно иметь приоритет над вычисляемой специальностью,
-    // иначе введённое пользователем название не видно в карточке.
-    const title = String(request?.title || request?.requestTitle || request?.companyName || '').trim();
+    const title = String(request?.companyName || request?.requestTitle || request?.title || '').trim();
     if (title) return title;
 
     const specialityNames = namesById(request?.specialityIds, specialities);
@@ -84,6 +81,16 @@ export function formatDate(value) {
     const date = parseDate(value);
     if (!date) return '—';
     return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+}
+
+export function isRequestExpired(request, now = new Date()) {
+    if (String(request?.status || '').toUpperCase() !== 'OPEN' || !request?.publishedTo) return false;
+    const match = String(request.publishedTo).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return false;
+    const [, year, month, day] = match;
+    const deadlineDate = `${year}-${month}-${day}`;
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return deadlineDate < today;
 }
 
 export function deadlineText(request) {

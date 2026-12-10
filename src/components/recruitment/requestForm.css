@@ -379,9 +379,7 @@
 
 .requestForm__dateTime {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 116px;
-    gap: 8px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .requestForm__dateTime .birthDatePicker {
@@ -397,43 +395,6 @@
     background: #1a1b1d;
     color: #fff;
     font: inherit;
-}
-
-.requestForm__timeField {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 4px;
-    height: 44px;
-    padding: 0 8px;
-    border: 1px solid #41464b;
-    border-radius: 12px;
-    background: #1a1b1d;
-    color: #b3b5b7;
-}
-
-.requestForm__timeField select {
-    width: 100%;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #fff;
-    color-scheme: dark;
-    font: inherit;
-    text-align: center;
-    appearance: none;
-    cursor: pointer;
-}
-
-.requestForm__timeField select:focus-visible {
-    outline: 2px solid var(--requestForm-accent);
-    outline-offset: -2px;
-    border-radius: 6px;
-}
-
-.requestForm__timeField:has(select:disabled) {
-    opacity: 0.55;
 }
 
 .requestForm__calendar {

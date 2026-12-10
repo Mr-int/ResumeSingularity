@@ -21,6 +21,7 @@ import {
 } from './catalogFormat.js';
 import './catalog.css';
 import { userFacingError } from '../utils/userFacingError.js';
+import { isRequestExpired } from '../components/recruitment/requests/requestUtils.js';
 
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -137,7 +138,7 @@ const StudentRequestsPage = () => {
         }
     }
 
-    const rows = result?.data || [];
+    const rows = (result?.data || []).filter((row) => !isRequestExpired(row));
 
     return (
         <div className="catalog">
@@ -238,7 +239,7 @@ const StudentRequestsPage = () => {
                     {rows.map((row) => (
                         <Link key={row.id} className="catalog__row" to={`/recruitment-requests/${row.id}`}>
                             <div className="catalog__rowMain">
-                                <h2 className="catalog__rowTitle">{row.title || row.requestTitle || row.companyName || 'Компания не указана'}</h2>
+                                <h2 className="catalog__rowTitle">{row.companyName || row.requestTitle || row.title || 'Компания не указана'}</h2>
                                 <p className="catalog__meta">Нужно студентов: {row.studentCount ?? '—'}</p>
                                 <p className="catalog__meta">Города: {namesById(row.cityIds, cities)}</p>
                                 <p className="catalog__meta">Специальности: {namesById(row.specialityIds, specialities)}</p>

@@ -9,6 +9,7 @@ import ResponsesList from './ResponsesList.jsx';
 import { PlusIcon } from './icons.jsx';
 import {
     parseDate,
+    isRequestExpired,
     requestTitle,
     responseDateValue,
     sortResponseDate,
@@ -17,6 +18,7 @@ import { getAllSpecialities } from '../../../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
     archiveRecruitmentRequest,
+    closeRecruitmentRequest,
     filterRecruitmentRequests,
     listCatalogCities,
     listRecruitmentResponses,
@@ -137,9 +139,29 @@ const RecruiterRequestsPage = () => {
             const rows = await loadAllRequests();
             if (generation.current !== token) return;
 
-            const withResponses = rows.slice(0, MAX_REQUESTS_WITH_RESPONSES);
+            const expiredRequests = rows.filter((request) => isRequestExpired(request));
+            const closeResults = await Promise.allSettled(
+                expiredRequests.map((request) => closeRecruitmentRequest(request.id)),
+            );
+            const closedIds = new Set();
+            closeResults.forEach((result, index) => {
+                const request = expiredRequests[index];
+                if (result.status === 'fulfilled') {
+                    closedIds.add(String(request.id));
+                } else {
+                    console.error('[Recruitment] expired request close failed', {
+                        requestId: request.id,
+                        error: result.reason,
+                    });
+                }
+            });
+            const currentRows = rows.map((request) => (
+                closedIds.has(String(request.id)) ? { ...request, status: 'CLOSED' } : request
+            ));
+
+            const withResponses = currentRows.slice(0, MAX_REQUESTS_WITH_RESPONSES);
             const nextStates = {};
-            rows.forEach((row, index) => {
+            currentRows.forEach((row, index) => {
                 nextStates[String(row.id)] = index < withResponses.length ? 'ok' : 'skipped';
             });
 
@@ -176,10 +198,10 @@ const RecruiterRequestsPage = () => {
                 });
             });
 
-            setRequests(rows);
+            setRequests(currentRows);
             setResponses(nextResponses);
             setResponseStates(nextStates);
-            setTruncatedResponses(rows.length > withResponses.length);
+            setTruncatedResponses(currentRows.length > withResponses.length);
         } catch (loadError) {
             if (generation.current !== token) return;
             setRequests([]);

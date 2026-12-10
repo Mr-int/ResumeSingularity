@@ -38,6 +38,7 @@ import {
     writeRequestDraft,
 } from '../utils/recruitmentDraft.js';
 import { userFacingError } from '../utils/userFacingError.js';
+import { isRequestExpired } from '../components/recruitment/requests/requestUtils.js';
 import './catalog.css';
 
 const readyLabel = (value) => {
@@ -70,6 +71,7 @@ const RecruitmentRequestPage = () => {
     const [saving, setSaving] = useState(false);
     const [editing, setEditing] = useState(false);
     const generation = useRef(0);
+    const expiredCloseAttemptedRef = useRef(new Set());
     const autosaveTimerRef = useRef(null);
     const autosaveStoppedRef = useRef(false);
     const inFlightRef = useRef(null);
@@ -196,8 +198,27 @@ const RecruitmentRequestPage = () => {
     const requestStatus = String(request?.status || '').toUpperCase();
     const draft = requestStatus === 'DRAFT';
     const archived = requestStatus === 'ARCHIVED';
-    const open = requestStatus === 'OPEN';
+    const expired = isRequestExpired(request);
+    const open = requestStatus === 'OPEN' && !expired;
     const needed = Number(request?.studentCount) || 0;
+
+    useEffect(() => {
+        if (!canManage || !expired || expiredCloseAttemptedRef.current.has(String(id))) return undefined;
+        expiredCloseAttemptedRef.current.add(String(id));
+        let cancelled = false;
+        closeRecruitmentRequest(id)
+            .then(() => {
+                if (!cancelled) {
+                    setRequest((current) => current ? { ...current, status: 'CLOSED' } : current);
+                }
+            })
+            .catch((closeError) => {
+                console.error('[Recruitment] expired request close failed', closeError);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [canManage, expired, id]);
 
     useEffect(() => {
         if (!location.state?.editRequest || !request || !canManage) return;
@@ -480,8 +501,8 @@ const RecruitmentRequestPage = () => {
                         <div className="catalog__detailLeft">
                         <header className="catalog__head catalog__detailHead">
                             <div className="catalog__headText">
-                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, request.status)}</p>
-                                <h1 className="catalog__title">{request.title || request.requestTitle || request.companyName || 'Заявка'}</h1>
+                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, expired ? 'CLOSED' : request.status)}</p>
+                                <h1 className="catalog__title">{request.companyName || request.requestTitle || request.title || 'Заявка'}</h1>
                                 <p className="catalog__lead">
                                     {labelOf(ENGAGEMENT, request.engagement)} · {namesById(request.cityIds, cities)} · {labelOf(COOPERATION_FORMAT, request.cooperationFormat)} · {request.paid === true && request.salary != null ? `${request.salary} ₽/мес` : 'Без оплаты'}
                                 </p>

@@ -99,15 +99,13 @@ export function sortedImages(images) {
         });
 }
 
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-
 export function formatWhen(value) {
     if (!value) return 'без ограничения';
     const text = String(value);
-    if (!LOCAL_DATE_TIME.test(text)) return '—';
-    const date = new Date(text.length === 16 ? `${text}:00` : text);
-    if (Number.isNaN(date.getTime())) return '—';
-    return text.replace('T', ' ').slice(0, 16);
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return '—';
+    const [, year, month, day] = match;
+    return `${day}.${month}.${year}`;
 }
 
 /**
