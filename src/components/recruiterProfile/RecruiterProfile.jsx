@@ -99,7 +99,6 @@ const photoError = (file) => {
 };
 
 const RecruiterProfile = ({ profile, onSaved }) => {
-    const [open, setOpen] = useState(false);
     const [firstName, setFirstName] = useState(profile?.firstName || '');
     const [lastName, setLastName] = useState(profile?.lastName || '');
     const [middleName, setMiddleName] = useState(profile?.middleName || '');
@@ -149,11 +148,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     }, [profile]);
 
     useEffect(() => {
-        if (!focusErrorRef.current || !open) return;
+        if (!focusErrorRef.current) return;
         focusErrorRef.current = false;
         const firstKey = Object.keys(fieldErrors)[0];
         if (firstKey) document.getElementById(`recruiter-${firstKey}`)?.focus();
-    }, [fieldErrors, open]);
+    }, [fieldErrors]);
 
     useEffect(() => {
         let cancelled = false;
@@ -209,7 +208,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         setFieldErrors(errors);
         if (Object.keys(errors).length > 0) {
             focusErrorRef.current = true;
-            setOpen(true);
             setError('');
             setSaved(false);
             return;
@@ -321,18 +319,8 @@ const RecruiterProfile = ({ profile, onSaved }) => {
 
                 <main className="studentProfileResume__main">
                     <section className="recruiterProfile__panel" aria-label="Профиль работодателя">
-                        <button
-                            type="button"
-                            className="recruiterProfile__toggle"
-                            aria-expanded={open}
-                            onClick={() => setOpen((prev) => !prev)}
-                        >
-                            <span>Анкета работодателя</span>
-                            <span className={`recruiterProfile__chevron${open ? ' is-open' : ''}`} aria-hidden="true" />
-                        </button>
-
-                        {open ? (
-                            <div className="recruiterProfile__body">
+                        <h2 className="recruiterProfile__heading">Анкета работодателя</h2>
+                        <div className="recruiterProfile__body">
                                 <div className={fieldClass('photo')}>
                                     <span>Фото</span>
                                     <button
@@ -528,8 +516,7 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                                 >
                                     {saving ? 'Сохраняем…' : 'Сохранить'}
                                 </button>
-                            </div>
-                        ) : null}
+                        </div>
                     </section>
                 </main>
             </div>

@@ -367,7 +367,7 @@
     margin: 0 0 6px;
 }
 
-.accountPage__requests {
+.accountPage__requestGrid {
     --requests-card: #2e3032;
     --requests-line: #41464b;
     --requests-muted: #b3b5b7;
@@ -378,6 +378,9 @@
     --requests-surface: #1e1d1d;
     --requests-pink: #ff59c2;
     --requests-pink-soft: #ffb8e5;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
 }
 
 .accountPage__requestsHeader {
@@ -385,6 +388,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    margin-top: 36px;
     margin-bottom: 20px;
 }
 
@@ -396,12 +400,6 @@
     height: 40px;
     min-width: 126px;
     padding: 0 18px;
-}
-
-.accountPage__requestGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
 }
 
 .accountPage__requestCard {

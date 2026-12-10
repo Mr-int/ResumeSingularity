@@ -50,7 +50,7 @@ const RecruiterRequestsSection = ({ recruiterId }) => {
     }, [load]);
 
     return (
-        <section className="accountPage__card accountPage__requests">
+        <>
             <header className="accountPage__requestsHeader">
                 <h2 className="accountPage__cardTitle">Мои заявки</h2>
                 <Link className="requestsPage__create accountPage__requestsAll" to="/recruitment-requests">
@@ -105,7 +105,7 @@ const RecruiterRequestsSection = ({ recruiterId }) => {
                     })}
                 </div>
             ) : null}
-        </section>
+        </>
     );
 };
 
