@@ -381,7 +381,7 @@ const Header = ({
                             key={item.id}
                             active={item.active}
                             disabled={item.disabled}
-                            variant={item.id === 'career' ? 'career' : ''}
+                            variant={item.id === 'career' ? 'career' : item.id === 'requests' ? 'requests' : ''}
                             onClick={(event) => handleNavClick(event, item)}
                         >
                             {item.label}

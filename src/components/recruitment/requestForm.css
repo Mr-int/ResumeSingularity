@@ -35,8 +35,7 @@
 }
 
 .requestForm__publication {
-    position: sticky;
-    top: 92px;
+    position: static;
     padding: 42px 24px 40px;
 }
 
@@ -233,12 +232,6 @@
     cursor: default;
 }
 
-.requestForm__hint {
-    color: var(--requestForm-muted);
-    font-size: 12px;
-    line-height: 1.4;
-}
-
 .requestForm__toggleLine {
     height: 41px;
     display: flex;
@@ -384,6 +377,65 @@
     opacity: 0.6;
 }
 
+.requestForm__dateTime {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 116px;
+    gap: 8px;
+    align-items: center;
+}
+
+.requestForm__dateTime .birthDatePicker {
+    min-width: 0;
+}
+
+.requestForm__dateTime .birthDatePicker__trigger {
+    width: 100%;
+    height: 44px;
+    padding-inline: 14px;
+    border: 1px solid #41464b;
+    border-radius: 12px;
+    background: #1a1b1d;
+    color: #fff;
+    font: inherit;
+}
+
+.requestForm__timeField {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    height: 44px;
+    padding: 0 8px;
+    border: 1px solid #41464b;
+    border-radius: 12px;
+    background: #1a1b1d;
+    color: #b3b5b7;
+}
+
+.requestForm__timeField select {
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    color-scheme: dark;
+    font: inherit;
+    text-align: center;
+    appearance: none;
+    cursor: pointer;
+}
+
+.requestForm__timeField select:focus-visible {
+    outline: 2px solid var(--requestForm-accent);
+    outline-offset: -2px;
+    border-radius: 6px;
+}
+
+.requestForm__timeField:has(select:disabled) {
+    opacity: 0.55;
+}
+
 .requestForm__calendar {
     position: absolute;
     right: 23px;
@@ -511,7 +563,6 @@
     }
 
     .requestForm__publication {
-        position: static;
         grid-row: 1;
         padding: 28px 20px;
     }

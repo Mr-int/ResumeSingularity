@@ -43,8 +43,8 @@ export function requestTitle(request, specialities = []) {
     // В контракте заявки нет отдельного title: единственное название —
     // companyName. Оно должно иметь приоритет над вычисляемой специальностью,
     // иначе введённое пользователем название не видно в карточке.
-    const company = String(request?.companyName || '').trim();
-    if (company) return company;
+    const title = String(request?.title || request?.requestTitle || request?.companyName || '').trim();
+    if (title) return title;
 
     const specialityNames = namesById(request?.specialityIds, specialities);
     if (specialityNames !== '—') return specialityNames;

@@ -5,7 +5,7 @@ import {
     PAPERWORK,
     WEEKLY_LOAD,
 } from '../../pages/catalogFormat.js';
-import { CalendarIcon } from './requests/icons.jsx';
+import DateTimePicker from './DateTimePicker.jsx';
 import './requestForm.css';
 
 function toggleId(ids, id) {
@@ -26,6 +26,7 @@ const RecruitmentRequestForm = ({
     actions = null,
     error = '',
     notice = '',
+    allowIncomplete = false,
 }) => {
     const base = useId();
     const fieldId = (name) => `${base}-${name}`;
@@ -50,7 +51,6 @@ const RecruitmentRequestForm = ({
             <div className="requestForm__selectWrap">
                 <select
                     id={fieldId(name)}
-                    required={required}
                     disabled={disabled}
                     value={form[name] ?? ''}
                     onChange={(event) => set({ [name]: event.target.value })}
@@ -70,9 +70,7 @@ const RecruitmentRequestForm = ({
             <span className="requestForm__label" id={fieldId(name)}>
                 {label}
             </span>
-            {items.length === 0 ? (
-                <span className="requestForm__hint">Справочник недоступен — выберите значения позже.</span>
-            ) : (
+            {items.length > 0 ? (
                 <div
                     className="requestForm__chips"
                     role="group"
@@ -95,7 +93,7 @@ const RecruitmentRequestForm = ({
                         );
                     })}
                 </div>
-            )}
+            ) : null}
         </div>
     );
 
@@ -123,10 +121,6 @@ const RecruitmentRequestForm = ({
                                         value={form.companyName ?? ''}
                                         onChange={(event) => set({ companyName: event.target.value })}
                                     />
-                                    <span className="requestForm__hint">
-                                        Так заявка будет называться в карточке. Если оставить поле пустым —
-                                        название соберётся из выбранных специальностей.
-                                    </span>
                                 </div>
                                 {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
                             </div>
@@ -141,7 +135,6 @@ const RecruitmentRequestForm = ({
                                         type="number"
                                         min="1"
                                         step="1"
-                                        required
                                         disabled={disabled}
                                         value={form.studentCount}
                                         onChange={(event) => set({ studentCount: event.target.value })}
@@ -166,16 +159,12 @@ const RecruitmentRequestForm = ({
                                 </label>
                                 <textarea
                                     id={fieldId('tasks')}
-                                    required
                                     rows={5}
                                     disabled={disabled}
                                     placeholder="Например: собрать лендинг на React, настроить адаптивную вёрстку и подключить формы."
                                     value={form.tasks}
                                     onChange={(event) => set({ tasks: event.target.value })}
                                 />
-                                <span className="requestForm__hint">
-                                    Что нужно сделать, какой ожидается результат и с кем предстоит работать.
-                                </span>
                             </div>
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('qual')}>
@@ -183,16 +172,12 @@ const RecruitmentRequestForm = ({
                                 </label>
                                 <textarea
                                     id={fieldId('qual')}
-                                    required
                                     rows={5}
                                     disabled={disabled}
                                     placeholder="Например: уверенный HTML/CSS, базовый JavaScript, опыт учебных проектов."
                                     value={form.qualificationRequirements}
                                     onChange={(event) => set({ qualificationRequirements: event.target.value })}
                                 />
-                                <span className="requestForm__hint">
-                                    Навыки, уровень подготовки и всё, что важно проверить до отклика.
-                                </span>
                             </div>
 
                             {chipGroup('skill', 'Навыки', skills, selectedSkills)}
@@ -262,7 +247,6 @@ const RecruitmentRequestForm = ({
                                 </label>
                                 <textarea
                                     id={fieldId('work')}
-                                    required
                                     rows={4}
                                     disabled={disabled}
                                     placeholder="Например: гибрид, 3 дня в офисе, гибкое начало дня, наставник на проекте."
@@ -330,37 +314,31 @@ const RecruitmentRequestForm = ({
                             <label className="requestForm__dateLabel" htmlFor={fieldId('from')}>
                                 Начало публикации
                             </label>
-                            <div className="requestForm__dateWrap">
-                                <input
-                                    id={fieldId('from')}
-                                    type="datetime-local"
-                                    disabled={disabled}
-                                    value={form.publishedFrom}
-                                    onChange={(event) => set({ publishedFrom: event.target.value })}
-                                />
-                                <CalendarIcon size={16} />
-                            </div>
+                            <DateTimePicker
+                                id={fieldId('from')}
+                                value={form.publishedFrom}
+                                disabled={disabled}
+                                onChange={(value) => set({ publishedFrom: value })}
+                            />
                         </div>
                     ) : null}
-                    <div className="requestForm__dateGroup">
-                        <label className="requestForm__dateLabel" htmlFor={fieldId('to')}>
-                            Дедлайн публикации
-                        </label>
-                        <div className="requestForm__dateWrap">
-                            <input
+                    {form.publishMode === 'scheduled' ? (
+                        <div className="requestForm__dateGroup">
+                            <label className="requestForm__dateLabel" htmlFor={fieldId('to')}>
+                                Дедлайн публикации
+                            </label>
+                            <DateTimePicker
                                 id={fieldId('to')}
-                                type="datetime-local"
-                                disabled={disabled}
-                                min={form.publishMode === 'scheduled' ? form.publishedFrom || undefined : undefined}
                                 value={form.publishedTo}
-                                onChange={(event) => set({ publishedTo: event.target.value })}
+                                disabled={disabled}
+                                minDate={form.publishedFrom?.slice(0, 10) || ''}
+                                onChange={(value) => set({ publishedTo: value })}
                             />
-                            <CalendarIcon size={16} />
+                            <span className="requestForm__dateHint">
+                                Необязательно. Должен быть позже начала публикации.
+                            </span>
                         </div>
-                        <span className="requestForm__dateHint">
-                            Необязательно. Должен быть позже начала публикации.
-                        </span>
-                    </div>
+                    ) : null}
 
                     <p className="requestForm__publicationHint">
                         Название карточки берётся из поля «Название заявки», а если оно не заполнено —

@@ -6,17 +6,12 @@ import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
 import { getStoredRole } from '../services/authApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
-    createRecruitmentDraft,
     createRecruitmentRequest,
     listCatalogCities,
-    publishRecruitmentDraft,
-    updateRecruitmentRequest,
 } from '../services/recruitmentApi.js';
 import {
-    draftPayloadFromForm,
     emptyRequestForm,
     payloadFromForm,
-    withImmediateStart,
 } from '../utils/recruitmentForm.js';
 import {
     clearRequestDraft,
@@ -24,6 +19,7 @@ import {
     readRequestDraft,
     writeRequestDraft,
 } from '../utils/recruitmentDraft.js';
+import { userFacingError } from '../utils/userFacingError.js';
 import '../pages/requestsPage.css';
 
 const AUTOSAVE_DELAY_MS = 1200;
@@ -51,8 +47,6 @@ const CreateRecruitmentRequestPage = () => {
         initialDraft?.form ? 'Черновик восстановлен' : '',
     );
 
-    const serverDraftIdRef = useRef(initialDraft?.serverDraftId || null);
-    const serverDraftBrokenRef = useRef(false);
     const autosaveTimerRef = useRef(null);
     const autosaveStoppedRef = useRef(false);
     const firstAutosaveRef = useRef(true);
@@ -85,46 +79,11 @@ const CreateRecruitmentRequestPage = () => {
         };
     }, [isRecruiter]);
 
-    /**
-     * Сохраняет черновик: всегда локально, а при доступном API — ещё и на сервере.
-     * Повторные автосохранения обновляют тот же черновик, а не создают новый.
-     */
+    /** Черновик новой заявки до явного создания хранится только локально. */
     async function persistDraft(sourceForm) {
-        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, serverDraftIdRef.current);
-
-        if (!isRecruiter || serverDraftBrokenRef.current) {
-            return { remoteId: null, remote: false };
-        }
-
-        let payload;
-        try {
-            payload = draftPayloadFromForm(sourceForm);
-        } catch (payloadError) {
-            return { remoteId: null, remote: false, error: payloadError };
-        }
-
-        try {
-            let draftId = serverDraftIdRef.current;
-            if (draftId) {
-                await updateRecruitmentRequest(draftId, payload);
-            } else {
-                const created = await createRecruitmentDraft(payload);
-                const createdId = created?.id ?? created?.requestId ?? created?.data?.id ?? null;
-                if (createdId == null) {
-                    // Не знаем id — не плодим дубликаты и остаёмся на локальном черновике.
-                    serverDraftBrokenRef.current = true;
-                    return { remoteId: null, remote: false };
-                }
-                draftId = String(createdId);
-                serverDraftIdRef.current = draftId;
-                writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, draftId);
-            }
-            setDraftNotice('Черновик сохранён');
-            return { remoteId: draftId, remote: true };
-        } catch (saveError) {
-            setDraftNotice('Не удалось сохранить на сервере — черновик сохранён локально');
-            return { remoteId: null, remote: false, error: saveError };
-        }
+        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, null);
+        setDraftNotice('Черновик сохранён');
+        return { local: true };
     }
 
     persistDraftRef.current = persistDraft;
@@ -138,7 +97,7 @@ const CreateRecruitmentRequestPage = () => {
         if (autosaveStoppedRef.current) return undefined;
 
         // Форма уже восстановлена из localStorage — обновляем снимок на каждом изменении.
-        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, form, serverDraftIdRef.current);
+        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, form, null);
         setDraftNotice('');
 
         if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
@@ -191,28 +150,22 @@ const CreateRecruitmentRequestPage = () => {
         }
         setError('');
         setNotice('');
+        setDraftNotice('');
         setSaving(true);
         try {
             await waitForAutosave();
-            const sourceForm = withImmediateStart(form);
-            writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, serverDraftIdRef.current);
+            const sourceForm = form;
+            writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, null);
 
             const payload = payloadFromForm(sourceForm);
-            const draftId = serverDraftIdRef.current;
-            if (draftId) {
-                // Автосохранение уже создало черновик — обновляем и публикуем его,
-                // чтобы не оставлять дубликат заявки.
-                await updateRecruitmentRequest(draftId, payload);
-                await publishRecruitmentDraft(draftId);
-            } else {
-                await createRecruitmentRequest(payload);
-            }
+            await createRecruitmentRequest(payload);
 
             clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
             navigate('/recruitment-requests', { state: { notice: 'Заявка создана' } });
         } catch (createError) {
             autosaveStoppedRef.current = false;
-            setError(createError?.message || 'Не удалось создать заявку');
+            console.error('[Recruitment] request creation failed', createError);
+            setError(userFacingError(createError, 'Не удалось создать заявку'));
         } finally {
             setSaving(false);
         }
@@ -226,18 +179,12 @@ const CreateRecruitmentRequestPage = () => {
         }
         setError('');
         setNotice('');
+        setDraftNotice('');
         setSaving(true);
         try {
             await waitForAutosave();
-            const result = await persistDraft(form);
-            if (result.remoteId) {
-                clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
-                navigate('/recruitment-requests', { state: { notice: 'Черновик сохранён' } });
-            } else {
-                autosaveStoppedRef.current = false;
-                const detail = result.error?.message ? ` (${result.error.message})` : '';
-                setError(`Не удалось сохранить черновик на сервере${detail}. Данные сохранены в браузере — попробуйте ещё раз.`);
-            }
+            await persistDraft(form);
+            autosaveStoppedRef.current = false;
         } finally {
             setSaving(false);
         }

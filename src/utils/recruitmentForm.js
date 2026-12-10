@@ -42,10 +42,9 @@ export function nowLocalDateTime(date = new Date()) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** Подставляет текущее время, если выбрано «Опубликовать сейчас». */
+/** Оставлено для совместимости со старыми импортами; «Сейчас» не требует даты. */
 export function withImmediateStart(form) {
-    if (form?.publishMode === 'scheduled') return form;
-    return { ...form, publishedFrom: nowLocalDateTime() };
+    return form;
 }
 
 const parseSalary = (value) => {
@@ -90,7 +89,7 @@ export function formFromRequest(row) {
 
     const count = Number(row?.studentCount);
     return {
-        companyName: row?.companyName ?? '',
+        companyName: row?.title ?? row?.requestTitle ?? row?.companyName ?? '',
         tasks: row?.tasks ?? '',
         qualificationRequirements: row?.qualificationRequirements ?? '',
         workConditions: row?.workConditions ?? '',
@@ -122,10 +121,11 @@ function buildPayload(source, { draft }) {
     const specialityIds = [...new Set(idsFrom(source.specialityIds))];
     const cityIds = [...new Set(idsFrom(source.cityIds))];
     const skillIds = [...new Set(idsFrom(source.skillIds))];
-    const publishedFrom = toApiDateTime(source.publishedFrom);
+    const publishedFromInput = toApiDateTime(source.publishedFrom);
+    const publishedFrom = source.publishMode === 'scheduled' ? publishedFromInput : null;
     const publishedTo = toApiDateTime(source.publishedTo);
 
-    if (source.publishedFrom && !publishedFrom) {
+    if (source.publishedFrom && !publishedFromInput) {
         throw new Error('Проверьте дату начала публикации');
     }
     if (source.publishedTo && !publishedTo) {
@@ -134,7 +134,7 @@ function buildPayload(source, { draft }) {
     if (!draft && source.publishMode === 'scheduled' && !publishedFrom) {
         throw new Error('Укажите дату и время начала публикации');
     }
-    if (publishedFrom && publishedTo && publishedFrom > publishedTo) {
+    if (publishedFromInput && publishedTo && publishedFromInput > publishedTo) {
         throw new Error('Начало публикации позже её конца');
     }
 
@@ -164,8 +164,9 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
-        // В контракте заявки нет отдельного title: название карточки хранится
-        // в companyName и отправляется в этом поле при создании/редактировании.
+        // Отправляем оба имени поля: title — актуальный контракт, companyName —
+        // обратная совместимость со старыми версиями API.
+        title: optionalText(source.companyName),
         companyName: optionalText(source.companyName),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,

@@ -20,6 +20,7 @@ import {
     payloadFromForm,
 } from './catalogFormat.js';
 import './catalog.css';
+import { userFacingError } from '../utils/userFacingError.js';
 
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -73,7 +74,7 @@ const StudentRequestsPage = () => {
             setResult(pageResult.value);
         } else {
             setResult(null);
-            setError(pageResult.reason?.message || 'Не удалось загрузить заявки');
+            setError(userFacingError(pageResult.reason, 'Не удалось загрузить заявки'));
         }
 
         setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
@@ -115,7 +116,7 @@ const StudentRequestsPage = () => {
             await createRecruitmentRequest(payloadFromForm(form));
             await afterSubmit('Заявка создана', 'OPEN');
         } catch (err) {
-            setError(err.message || 'Не удалось создать заявку');
+            setError(userFacingError(err, 'Не удалось создать заявку'));
         } finally {
             setSaving(false);
         }
@@ -130,7 +131,7 @@ const StudentRequestsPage = () => {
             await createRecruitmentDraft(draftPayloadFromForm(form));
             await afterSubmit('Черновик сохранён', 'DRAFT');
         } catch (err) {
-            setError(err.message || 'Не удалось сохранить черновик');
+            setError(userFacingError(err, 'Не удалось сохранить черновик'));
         } finally {
             setSaving(false);
         }
@@ -237,7 +238,7 @@ const StudentRequestsPage = () => {
                     {rows.map((row) => (
                         <Link key={row.id} className="catalog__row" to={`/recruitment-requests/${row.id}`}>
                             <div className="catalog__rowMain">
-                                <h2 className="catalog__rowTitle">{row.companyName || 'Компания не указана'}</h2>
+                                <h2 className="catalog__rowTitle">{row.title || row.requestTitle || row.companyName || 'Компания не указана'}</h2>
                                 <p className="catalog__meta">Нужно студентов: {row.studentCount ?? '—'}</p>
                                 <p className="catalog__meta">Города: {namesById(row.cityIds, cities)}</p>
                                 <p className="catalog__meta">Специальности: {namesById(row.specialityIds, specialities)}</p>

@@ -161,7 +161,9 @@ const apiClientJsonRequest = async (endpoint, options = {}, onStatus = null) => 
         if (error?.status) throw error;
 
         if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
-            throw new Error(`Не удалось подключиться к серверу API. Проверьте, запущен ли сервер по адресу: ${API_BASE_URL}`);
+            const networkError = new Error('Не удалось выполнить запрос. Проверьте соединение и попробуйте снова.');
+            networkError.cause = error;
+            throw networkError;
         }
 
         if (error.message.includes('401') || error.message.includes('Unauthorized')) {

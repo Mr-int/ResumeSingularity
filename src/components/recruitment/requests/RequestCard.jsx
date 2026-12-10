@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
     ArchiveIcon,
     LocationIcon,
@@ -25,15 +25,36 @@ const RequestCard = ({
     onArchive,
     archiving = false,
 }) => {
+    const navigate = useNavigate();
     const status = requestStatusMeta(request?.status);
     const canArchive = request?.status === 'OPEN' || request?.status === 'CLOSED';
     const title = requestTitle(request, specialities);
     const responsesKnown = responsesState === 'ok';
     const responsesFailed = responsesState === 'error';
     const responsesSkipped = responsesState === 'skipped';
+    const requestUrl = `/recruitment-requests/${encodeURIComponent(String(request?.id ?? ''))}`;
+
+    const openRequest = () => navigate(requestUrl);
 
     return (
-        <article className="requestsPage__card" data-status={request?.status || ''}>
+        <article
+            className="requestsPage__card"
+            data-status={request?.status || ''}
+            role="link"
+            tabIndex={0}
+            aria-label={`Открыть заявку: ${title}`}
+            onClick={(event) => {
+                if (event.target.closest('a, button')) return;
+                openRequest();
+            }}
+            onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openRequest();
+                }
+            }}
+        >
             <div className="requestsPage__cardTop">
                 <span className="requestsPage__kind">{requestKind(request)}</span>
                 <span className={`requestsPage__status requestsPage__status--${status.tone}`}>
@@ -87,7 +108,8 @@ const RequestCard = ({
                 <div className="requestsPage__cardActions">
                     <Link
                         className="requestsPage__mini"
-                        to={`/recruitment-requests/${encodeURIComponent(String(request?.id ?? ''))}`}
+                        to={requestUrl}
+                        state={{ editRequest: true }}
                         aria-label="Редактировать заявку"
                         title="Редактировать"
                     >

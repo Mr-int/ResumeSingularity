@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
 import { getStoredRole } from '../services/authApi.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
-    acceptRecruitmentResponse,
-    archiveRecruitmentRequest,
     closeRecruitmentRequest,
     getRecruitmentRequest,
     listCatalogCities,
     listRecruitmentResponses,
     publishRecruitmentDraft,
-    rejectRecruitmentResponse,
     respondToRecruitment,
     updateRecruitmentRequest,
 } from '../services/recruitmentApi.js';
@@ -31,7 +28,6 @@ import {
     labelOf,
     namesById,
     payloadFromForm,
-    withImmediateStart,
 } from './catalogFormat.js';
 import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 import { resolveOwnResponse } from '../utils/release109Logic.js';
@@ -41,6 +37,7 @@ import {
     requestDraftKey,
     writeRequestDraft,
 } from '../utils/recruitmentDraft.js';
+import { userFacingError } from '../utils/userFacingError.js';
 import './catalog.css';
 
 const readyLabel = (value) => {
@@ -53,6 +50,8 @@ const AUTOSAVE_DELAY_MS = 1200;
 
 const RecruitmentRequestPage = () => {
     const { id } = useParams();
+    const location = useLocation();
+    const navigate = useNavigate();
     const role = getStoredRole();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
@@ -67,11 +66,9 @@ const RecruitmentRequestPage = () => {
     const [skills, setSkills] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [responsesError, setResponsesError] = useState('');
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
-    const [busyId, setBusyId] = useState(null);
-    const [draftNotice, setDraftNotice] = useState('');
+    const [editing, setEditing] = useState(false);
     const generation = useRef(0);
     const autosaveTimerRef = useRef(null);
     const autosaveStoppedRef = useRef(false);
@@ -83,7 +80,6 @@ const RecruitmentRequestPage = () => {
         generation.current = token;
         setLoading(true);
         setError('');
-        setResponsesError('');
         setResponsesLoaded(false);
 
         // Заявка — обязательный запрос, остальные данные не должны ломать страницу.
@@ -102,7 +98,7 @@ const RecruitmentRequestPage = () => {
             setForm(null);
             setResponses([]);
             setResponsesLoaded(false);
-            setError(requestResult.reason?.message || 'Заявка не найдена');
+            setError(userFacingError(requestResult.reason, 'Заявка не найдена'));
             setLoading(false);
             logDebug109(() => ({
                 scenario: 'requestPage.open',
@@ -123,14 +119,11 @@ const RecruitmentRequestPage = () => {
         const nextForm = localDraft?.form ? { ...rowForm, ...localDraft.form } : rowForm;
         setRequest(row);
         setForm(nextForm);
+        setEditing(false);
         skipNextAutosaveRef.current = true;
         autosaveStoppedRef.current = false;
-        setDraftNotice(localDraft?.form ? 'Восстановлен несохранённый черновик' : '');
         setResponses(responsesOk ? responseResult.value || [] : []);
         setResponsesLoaded(responsesOk);
-        setResponsesError(
-            responsesOk ? '' : 'Не удалось загрузить отклики. Обновите страницу, чтобы повторить.',
-        );
         setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
         setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
         setSkills(skillResult.status === 'fulfilled' ? skillResult.value || [] : []);
@@ -200,12 +193,17 @@ const RecruitmentRequestPage = () => {
 
     // Неизвестный владелец или неизвестная карточка не дают права управления.
     const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
-    const draft = request?.status === 'DRAFT';
-    const archived = request?.status === 'ARCHIVED';
-    const open = request?.status === 'OPEN';
+    const requestStatus = String(request?.status || '').toUpperCase();
+    const draft = requestStatus === 'DRAFT';
+    const archived = requestStatus === 'ARCHIVED';
+    const open = requestStatus === 'OPEN';
     const needed = Number(request?.studentCount) || 0;
-    const accepted = responses.filter((row) => row?.status === 'ACCEPTED').length;
-    const hasPlaces = accepted < needed;
+
+    useEffect(() => {
+        if (!location.state?.editRequest || !request || !canManage) return;
+        setEditing(true);
+        navigate(location.pathname, { replace: true, state: null });
+    }, [canManage, location.pathname, location.state, navigate, request]);
 
     // Неизвестное состояние карточки/откликов не превращается в «отклика нет».
     const ownResponseState = resolveOwnResponse({
@@ -226,7 +224,6 @@ const RecruitmentRequestPage = () => {
         if (autosaveStoppedRef.current) return undefined;
 
         writeRequestDraft(requestDraftKey(id), form);
-        setDraftNotice('');
 
         const timer = window.setTimeout(async () => {
             autosaveTimerRef.current = null;
@@ -243,12 +240,12 @@ const RecruitmentRequestPage = () => {
             try {
                 payload = draftPayloadFromForm(form);
             } catch {
-                setDraftNotice('Черновик сохранён локально');
                 return;
             }
             const promise = updateRecruitmentRequest(id, payload)
-                .then(() => setDraftNotice('Черновик сохранён'))
-                .catch(() => setDraftNotice('Не удалось сохранить на сервере — черновик сохранён локально'))
+                .catch((saveError) => {
+                    console.error('[Recruitment] draft autosave failed', saveError);
+                })
                 .finally(() => {
                     if (inFlightRef.current === promise) inFlightRef.current = null;
                 });
@@ -331,7 +328,7 @@ const RecruitmentRequestPage = () => {
         setError('');
         try {
             await waitForAutosave();
-            const sourceForm = withImmediateStart(form);
+            const sourceForm = form;
             const payload = draft ? draftPayloadFromForm(sourceForm) : payloadFromForm(sourceForm);
             const saved = await updateRecruitmentRequest(id, payload);
             const nextForm = formFromRequest(saved);
@@ -339,10 +336,10 @@ const RecruitmentRequestPage = () => {
             setForm(nextForm);
             skipNextAutosaveRef.current = true;
             clearRequestDraft(requestDraftKey(id));
-            setDraftNotice('');
             setNotice(draft ? 'Черновик сохранён' : 'Заявка сохранена');
+            if (!draft) setEditing(false);
         } catch (err) {
-            setError(err.message || 'Не удалось сохранить');
+            setError(userFacingError(err, 'Не удалось сохранить'));
         } finally {
             autosaveStoppedRef.current = false;
             setSaving(false);
@@ -358,12 +355,12 @@ const RecruitmentRequestPage = () => {
         let draftSaved = false;
         try {
             await waitForAutosave();
-            // Публикуем актуальную форму: сервер проверяет сохранённые поля черновика.
-            await updateRecruitmentRequest(id, draftPayloadFromForm(withImmediateStart(form)));
+            // Публикация требует полной заявки: проверяем её до любого запроса.
+            const payload = payloadFromForm(form);
+            await updateRecruitmentRequest(id, payload);
             draftSaved = true;
             await publishRecruitmentDraft(id);
             clearRequestDraft(requestDraftKey(id));
-            setDraftNotice('');
             await load();
             setNotice('Заявка опубликована');
             logDebug109(() => ({
@@ -374,7 +371,7 @@ const RecruitmentRequestPage = () => {
             }));
         } catch (err) {
             if (draftSaved) await load();
-            setError(err.message || 'Не удалось опубликовать черновик');
+            setError(userFacingError(err, 'Не удалось опубликовать черновик'));
             logDebug109(() => ({
                 scenario: 'request.manage',
                 stage: 'request.publish.result',
@@ -396,7 +393,6 @@ const RecruitmentRequestPage = () => {
         try {
             await closeRecruitmentRequest(id);
             clearRequestDraft(requestDraftKey(id));
-            setDraftNotice('');
             setNotice('Заявка закрыта. Уже принятые отклики остаются.');
             await load();
             logDebug109(() => ({
@@ -406,41 +402,10 @@ const RecruitmentRequestPage = () => {
                 ids: { requestId: id },
             }));
         } catch (err) {
-            setError(err.message || 'Не удалось закрыть заявку');
+            setError(userFacingError(err, 'Не удалось закрыть заявку'));
             logDebug109(() => ({
                 scenario: 'request.manage',
                 stage: 'request.close.result',
-                ok: false,
-                errorType: errorTypeOf(err),
-                ids: { requestId: id },
-            }));
-        } finally {
-            setSaving(false);
-        }
-    }
-
-    async function handleArchive() {
-        stopAutosave();
-        setSaving(true);
-        setNotice('');
-        setError('');
-        try {
-            await archiveRecruitmentRequest(id);
-            clearRequestDraft(requestDraftKey(id));
-            setDraftNotice('');
-            setNotice('Заявка в архиве');
-            await load();
-            logDebug109(() => ({
-                scenario: 'request.manage',
-                stage: 'request.archive.result',
-                ok: true,
-                ids: { requestId: id },
-            }));
-        } catch (err) {
-            setError(err.message || 'Не удалось отправить в архив');
-            logDebug109(() => ({
-                scenario: 'request.manage',
-                stage: 'request.archive.result',
                 ok: false,
                 errorType: errorTypeOf(err),
                 ids: { requestId: id },
@@ -479,7 +444,7 @@ const RecruitmentRequestPage = () => {
                 setNotice('Отклик на эту заявку уже есть — статус обновлён');
                 await load();
             } else {
-                setError(err.message || 'Не удалось откликнуться');
+                setError(userFacingError(err, 'Не удалось откликнуться'));
             }
             logDebug109(() => ({
                 scenario: 'response.submit',
@@ -495,53 +460,11 @@ const RecruitmentRequestPage = () => {
         }
     }
 
-    async function handleDecision(response, accept) {
-        if (!canManage || !open || response?.status !== 'PENDING' || (accept && !hasPlaces)) return;
-        setBusyId(response.id);
-        setNotice('');
-        setError('');
-        logDebug109(() => ({
-            scenario: 'response.decision',
-            stage: accept ? 'response.accept.request' : 'response.reject.request',
-            ok: true,
-            ids: { requestId: id, responseId: response?.id },
-            flags: { loading: true, decision: accept ? 'accept' : 'reject' },
-        }));
-        try {
-            if (accept) {
-                await acceptRecruitmentResponse(id, response.id);
-            } else {
-                await rejectRecruitmentResponse(id, response.id);
-            }
-            setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
-            await load();
-            logDebug109(() => ({
-                scenario: 'response.decision',
-                stage: accept ? 'response.accept.result' : 'response.reject.result',
-                ok: true,
-                ids: { requestId: id, responseId: response?.id },
-                flags: { loading: false },
-            }));
-        } catch (err) {
-            setError(err.message || 'Не удалось обновить отклик');
-            logDebug109(() => ({
-                scenario: 'response.decision',
-                stage: accept ? 'response.accept.result' : 'response.reject.result',
-                ok: false,
-                errorType: errorTypeOf(err),
-                ids: { requestId: id, responseId: response?.id },
-                flags: { loading: false },
-            }));
-        } finally {
-            setBusyId(null);
-        }
-    }
-
     return (
         <div className="catalog">
             <Header />
-            <main className="catalog__main">
-                <p><Link className="catalog__back" to="/recruitment-requests">К заявкам</Link></p>
+            <main className="catalog__main catalog__main--detail">
+                <p><Link className="catalog__back" to="/recruitment-requests">← Лента предложений</Link></p>
 
                 {error ? <p className="catalog__error" role="alert">{error}</p> : null}
                 {error ? (
@@ -550,148 +473,48 @@ const RecruitmentRequestPage = () => {
                     </div>
                 ) : null}
                 {notice ? <p className="catalog__ok" role="status">{notice}</p> : null}
-                {draftNotice ? <p className="catalog__ok" role="status">{draftNotice}</p> : null}
                 {loading ? <p className="catalog__note" role="status">Загрузка заявки…</p> : null}
 
                 {request ? (
-                    <article className="catalog__article">
-                        <header className="catalog__head">
+                    <article className="catalog__article catalog__article--detail">
+                        <div className="catalog__detailLeft">
+                        <header className="catalog__head catalog__detailHead">
                             <div className="catalog__headText">
                                 <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, request.status)}</p>
-                                <h1 className="catalog__title">{request.companyName || 'Заявка'}</h1>
+                                <h1 className="catalog__title">{request.title || request.requestTitle || request.companyName || 'Заявка'}</h1>
                                 <p className="catalog__lead">
-                                    Нужно {needed} · принято {accepted} · формат: {labelOf(COOPERATION_FORMAT, request.cooperationFormat)}
+                                    {labelOf(ENGAGEMENT, request.engagement)} · {namesById(request.cityIds, cities)} · {labelOf(COOPERATION_FORMAT, request.cooperationFormat)} · {request.paid === true && request.salary != null ? `${request.salary} ₽/мес` : 'Без оплаты'}
                                 </p>
                             </div>
-                            {canManage && !archived ? (
-                                <div className="catalog__actions">
-                                    {draft ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn"
-                                            disabled={saving}
-                                            onClick={handlePublish}
-                                        >
-                                            Опубликовать
-                                        </button>
-                                    ) : null}
-                                    {open ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn catalog__btn--ghost"
-                                            disabled={saving}
-                                            onClick={handleClose}
-                                        >
-                                            Закрыть
-                                        </button>
-                                    ) : null}
-                                    {!draft && (open || request.status === 'CLOSED') ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn catalog__btn--quiet"
-                                            disabled={saving}
-                                            onClick={handleArchive}
-                                        >
-                                            В архив
-                                        </button>
-                                    ) : null}
-                                </div>
-                            ) : null}
                         </header>
 
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Условия и требования</h2>
-                            <dl className="catalog__facts">
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Формат сотрудничества</dt>
-                                    <dd className="catalog__factValue">{labelOf(COOPERATION_FORMAT, request.cooperationFormat)}</dd>
+                        <section className="catalog__block catalog__detailConditions">
+                            <h2 className="catalog__blockTitle">Задачи и требования</h2>
+                            <div className="catalog__detailCopy">
+                                {request.tasks ? <p>{request.tasks}</p> : null}
+                                {request.qualificationRequirements ? <p>{request.qualificationRequirements}</p> : null}
+                                {request.workConditions ? <p>{request.workConditions}</p> : null}
+                                <div className="catalog__detailCopyMeta">
+                                    <p>
+                                        {needed || '—'} студент · {labelOf(WEEKLY_LOAD, request.weeklyLoad)} · {labelOf(PAPERWORK, request.paperwork)}
+                                    </p>
+                                    <p>Набор до {formatWhen(request.publishedTo)}</p>
                                 </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Нужно студентов</dt>
-                                    <dd className="catalog__factValue">{needed || '—'}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Принято откликов</dt>
-                                    <dd className="catalog__factValue">{accepted}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Готовы запросить студентов</dt>
-                                    <dd className="catalog__factValue">{readyLabel(request.readyToRequestStudents)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Публикация</dt>
-                                    <dd className="catalog__factValue">
-                                        {formatWhen(request.publishedFrom)} — {formatWhen(request.publishedTo)}
-                                    </dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Города</dt>
-                                    <dd className="catalog__factValue">{namesById(request.cityIds, cities)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Специальности</dt>
-                                    <dd className="catalog__factValue">{namesById(request.specialityIds, specialities)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Навыки</dt>
-                                    <dd className="catalog__factValue">{namesById(request.skillIds, skills)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Оплата</dt>
-                                    <dd className="catalog__factValue">
-                                        {request.paid === true ? 'Оплачивается' : 'Не оплачивается'}
-                                    </dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Зарплата</dt>
-                                    <dd className="catalog__factValue">
-                                        {request.paid === true && request.salary != null
-                                            ? `${request.salary} ₽`
-                                            : '—'}
-                                    </dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Оформление</dt>
-                                    <dd className="catalog__factValue">{labelOf(PAPERWORK, request.paperwork)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Занятость</dt>
-                                    <dd className="catalog__factValue">{labelOf(ENGAGEMENT, request.engagement)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Нагрузка в неделю</dt>
-                                    <dd className="catalog__factValue">{labelOf(WEEKLY_LOAD, request.weeklyLoad)}</dd>
-                                </div>
-                            </dl>
+                                {request.scheduleNote ? <p>{request.scheduleNote}</p> : null}
+                                {request.extraInfo ? <p>{request.extraInfo}</p> : null}
+                            </div>
                         </section>
 
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Задачи</h2>
-                            <p className="catalog__blockText">{request.tasks || '—'}</p>
-                        </section>
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Требования к квалификации</h2>
-                            <p className="catalog__blockText">{request.qualificationRequirements || '—'}</p>
-                        </section>
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Условия работы</h2>
-                            <p className="catalog__blockText">{request.workConditions || '—'}</p>
-                        </section>
-                        {request.scheduleNote ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Сроки работы</h2>
-                                <p className="catalog__blockText">{request.scheduleNote}</p>
-                            </section>
-                        ) : null}
-                        {request.extraInfo ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Прочая информация</h2>
-                                <p className="catalog__blockText">{request.extraInfo}</p>
-                            </section>
+                        {canManage && !archived ? (
+                            <div className="catalog__actions catalog__detailActions">
+                                {!draft ? <button type="button" className="catalog__btn catalog__btn--detailEditAction" disabled={saving} onClick={() => setEditing(true)}>Редактировать</button> : null}
+                                {draft ? <button type="button" className="catalog__btn" disabled={saving} onClick={handlePublish}>Опубликовать</button> : null}
+                                {open ? <button type="button" className="catalog__btn catalog__btn--detailCloseAction" disabled={saving} onClick={handleClose}>Закрыть предложение</button> : null}
+                            </div>
                         ) : null}
 
                         {isStudent ? (
-                            <section className="catalog__block">
+                            <section className="catalog__block catalog__detailStudentResponse">
                                 <h2 className="catalog__blockTitle">Мой отклик</h2>
                                 {!cardReady ? (
                                     <p className="catalog__meta">Загрузка отклика…</p>
@@ -740,12 +563,12 @@ const RecruitmentRequestPage = () => {
                             </section>
                         ) : null}
 
-                        {canManage && !archived && form ? (
-                            <section className="catalog__block">
+                        {canManage && !archived && form && (draft || editing) ? (
+                            <section className="catalog__block catalog__detailEdit">
                                 <h2 className="catalog__blockTitle">
                                     {draft ? 'Черновик — можно сохранить неполным' : 'Редактирование'}
                                 </h2>
-                                <form onSubmit={handleSave}>
+                                <form onSubmit={handleSave} noValidate={draft}>
                                     <RecruitmentRequestForm
                                         form={form}
                                         onChange={setForm}
@@ -753,6 +576,7 @@ const RecruitmentRequestPage = () => {
                                         cities={cities}
                                         skills={skills}
                                         disabled={saving}
+                                        allowIncomplete={draft}
                                         actions={(
                                             <>
                                                 <button
@@ -780,68 +604,15 @@ const RecruitmentRequestPage = () => {
                                 </form>
                             </section>
                         ) : null}
+                        </div>
 
                         {canManage ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Отклики · принято {accepted} из {needed || '—'}</h2>
-                                {!open ? <p className="catalog__note">Заявка закрыта — новые решения недоступны.</p> : null}
-                                {hasPlaces ? null : <p className="catalog__note">Все места заняты.</p>}
-                                {responsesError ? <p className="catalog__error" role="alert">{responsesError}</p> : null}
-                                {responses.length === 0 && !responsesError ? (
-                                    <p className="catalog__meta">Откликов нет.</p>
-                                ) : (
-                                    <ul className="catalog__responses">
-                                        {responses.map((row) => {
-                                            const name = [row?.firstName, row?.lastName]
-                                                .filter(Boolean)
-                                                .join(' ')
-                                                .trim() || 'Студент';
-                                            const pending = row?.status === 'PENDING';
-                                            const acceptDisabled = busyId === row?.id || !open || !pending || !hasPlaces;
-                                            const rejectDisabled = busyId === row?.id || !open || !pending;
-                                            return (
-                                                <li key={row?.id || name} className="catalog__response">
-                                                    <div>
-                                                        {row?.studentId ? (
-                                                            <Link
-                                                                className="catalog__responseName"
-                                                                to={`/profile/${encodeURIComponent(String(row.studentId))}`}
-                                                            >
-                                                                {name}
-                                                            </Link>
-                                                        ) : (
-                                                            <p className="catalog__personName">{name}</p>
-                                                        )}
-                                                        <p className="catalog__meta">{row?.speciality || '—'}</p>
-                                                    </div>
-                                                    <span className={`catalog__status catalog__status--${row?.status || 'PENDING'}`}>
-                                                        {labelOf(RESPONSE_STATUS, row?.status)}
-                                                    </span>
-                                                    <div className="catalog__actions">
-                                                        <button
-                                                            type="button"
-                                                            className="catalog__btn"
-                                                            disabled={acceptDisabled}
-                                                            title={!hasPlaces ? 'Все места заняты' : undefined}
-                                                            onClick={() => handleDecision(row, true)}
-                                                        >
-                                                            Принять
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className="catalog__btn catalog__btn--quiet"
-                                                            disabled={rejectDisabled}
-                                                            onClick={() => handleDecision(row, false)}
-                                                        >
-                                                            Отказать
-                                                        </button>
-                                                    </div>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                )}
-                            </section>
+                            <aside className="catalog__detailRight">
+                                <h2 className="catalog__detailResponsesHeading">Отклики</h2>
+                                <section className="catalog__block catalog__detailResponses catalog__detailResponses--empty" aria-label="Отклики">
+                                    <p className="catalog__detailResponsesEmpty">Пока нет откликов</p>
+                                </section>
+                            </aside>
                         ) : null}
                     </article>
                 ) : null}

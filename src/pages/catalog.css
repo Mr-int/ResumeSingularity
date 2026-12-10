@@ -32,6 +32,12 @@
     box-sizing: border-box;
 }
 
+.catalog__main--detail {
+    max-width: 1200px;
+    padding: 40px 0 64px;
+    gap: 35px;
+}
+
 .catalog__head {
     display: flex;
     flex-wrap: wrap;
@@ -452,6 +458,196 @@
     gap: 24px;
 }
 
+.catalog__article--detail {
+    display: grid;
+    grid-template-columns: minmax(0, 800px) 345px;
+    column-gap: 30px;
+    align-items: start;
+    width: 1175px;
+    max-width: 100%;
+}
+
+.catalog__detailLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    width: 100%;
+    min-width: 0;
+}
+
+.catalog__detailRight {
+    display: flex;
+    flex-direction: column;
+    gap: 64px;
+    width: 345px;
+}
+
+.catalog__detailHead {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+}
+
+.catalog__article--detail .catalog__eyebrow {
+    display: none;
+}
+
+.catalog__article--detail .catalog__title {
+    font-size: 24px;
+    font-family: 'StratosRegular', sans-serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.4;
+}
+
+.catalog__article--detail .catalog__lead {
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 1.2;
+}
+
+.catalog__article--detail .catalog__detailHead .catalog__lead {
+    margin: 0;
+    color: #b3b5b7;
+    font-family: 'StratosSemiLight', sans-serif;
+    line-height: 1.2;
+}
+
+.catalog__main--detail > p .catalog__back {
+    border-bottom: 0;
+    padding-bottom: 0;
+    color: var(--catalog-muted);
+    font-family: 'StratosSemiLight', sans-serif;
+    font-size: 20px;
+}
+
+.catalog__detailResponsesHeading {
+    margin: 0;
+    color: var(--catalog-text);
+    font-family: 'StratosRegular', sans-serif;
+    font-size: 24px;
+    line-height: 1.4;
+    text-align: right;
+}
+
+.catalog__detailConditions {
+    box-sizing: border-box;
+    width: 100%;
+    height: 349px;
+    padding: 25px 32px;
+    border: 0;
+    border-radius: 16px;
+    background: #1e1d1d;
+    box-shadow: none;
+}
+
+.catalog__detailConditions .catalog__blockTitle {
+    margin-bottom: 31px;
+    font-family: 'StratosRegular', sans-serif;
+    font-size: 28px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.2;
+}
+
+.catalog__detailCopy {
+    display: grid;
+    gap: 4px;
+    color: var(--catalog-text);
+    font-size: 16px;
+    line-height: 1.2;
+}
+
+.catalog__detailCopyMeta {
+    display: grid;
+    gap: 4px;
+    margin-top: 14px;
+}
+
+.catalog__detailCopy p {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.catalog__detailFacts {
+    display: none;
+}
+
+.catalog__detailResponses {
+    margin-top: -15px;
+    box-sizing: border-box;
+    width: 345px;
+    height: 352px;
+    padding: 16px 0;
+    border-radius: 16px;
+    border: 1px solid #2f2f2f;
+    background: #00000033;
+    box-shadow: none;
+}
+
+.catalog__detailResponses--empty {
+    display: grid;
+    place-items: center;
+}
+
+.catalog__detailResponsesEmpty {
+    margin: 0;
+    color: #6a6a6a;
+    font-family: 'StratosSemiLight', sans-serif;
+    font-size: 14px;
+    font-weight: 350;
+    text-align: center;
+}
+
+.catalog__detailEdit {
+    width: 100%;
+}
+
+.catalog__detailActions {
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0;
+}
+
+.catalog__detailActions .catalog__btn {
+    box-sizing: border-box;
+    height: 42px;
+    min-height: 42px;
+    border-radius: 12px;
+    padding: 0;
+    border: 0;
+    font-family: 'Sansation', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+}
+
+.catalog__detailActions .catalog__btn--detailEditAction {
+    width: 199px;
+    background: #41464b;
+    color: #ffffff;
+}
+
+.catalog__detailActions .catalog__btn--detailEditAction:hover:not(:disabled) {
+    background: #50565c;
+}
+
+.catalog__detailActions .catalog__btn--detailCloseAction {
+    width: 252px;
+    background: #e95a5726;
+    color: #e95a57;
+}
+
+.catalog__detailActions .catalog__btn--detailCloseAction:hover:not(:disabled) {
+    background: #e95a5740;
+}
+
+.catalog__detailStudentResponse {
+    width: 100%;
+}
+
 .catalog__hero {
     border: 1px solid var(--catalog-line);
     border-radius: 20px;
@@ -770,6 +966,50 @@
 
     .catalog__split {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 900px) {
+    .catalog__main--detail {
+        padding-right: 20px;
+        padding-left: 20px;
+    }
+
+    .catalog__article--detail {
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+    }
+
+    .catalog__detailLeft,
+    .catalog__detailRight {
+        width: 100%;
+    }
+
+    .catalog__detailRight {
+        gap: 24px;
+        align-items: flex-start;
+    }
+
+    .catalog__detailResponsesHeading {
+        text-align: left;
+    }
+
+    .catalog__detailResponses--empty {
+        width: min(345px, 100%);
+    }
+
+    .catalog__detailConditions,
+    .catalog__detailResponses {
+        height: auto;
+        min-height: 280px;
+    }
+
+    .catalog__detailResponses {
+        margin-top: 0;
+    }
+
+    .catalog__detailConditions {
+        min-height: 349px;
     }
 }
 

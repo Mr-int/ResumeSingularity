@@ -346,7 +346,7 @@ const RecruiterRequestsPage = () => {
         if (request.status !== 'OPEN' && request.status !== 'CLOSED') return;
 
         const confirmed = window.confirm(
-            'Удаление заявок на сервере не предусмотрено. Отправить заявку в архив?',
+            'Удалить заявку нельзя. Переместить её в архив?',
         );
         if (!confirmed) return;
 
