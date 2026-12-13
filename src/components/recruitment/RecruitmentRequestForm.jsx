@@ -124,8 +124,6 @@ const RecruitmentRequestForm = ({
                                         maxLength={255}
                                         placeholder="Например, ООО «Ромашка»"
                                         disabled={disabled}
-                                        readOnly={companyReadOnly}
-                                        aria-readonly={companyReadOnly || undefined}
                                         value={form.companyName ?? ''}
                                         onChange={(event) => set({ companyName: event.target.value })}
                                     />
