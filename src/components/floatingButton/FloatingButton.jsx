@@ -20,8 +20,10 @@ const FloatingButton = () => {
     const isStudentUser = role === 'STUDENT';
 
     const profileIdMatch = location.pathname.match(/\/(?:profile|resume|studentsResume)\/([^/]+)/);
-    const isStudentPage = Boolean(profileIdMatch);
-    const currentStudentId = profileIdMatch?.[1] || null;
+    const routeStudentId = profileIdMatch?.[1] || null;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routeStudentId || '');
+    const currentStudentId = isUuid ? routeStudentId : null;
+    const isStudentPage = Boolean(currentStudentId);
 
     useEffect(() => {
         if (isStudentPage && currentStudentId) {

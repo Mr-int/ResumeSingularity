@@ -16,23 +16,12 @@ const StudentsListCard = ({ student }) => {
         if (!studentData) return PLACEHOLDER_AVATAR;
 
         const imagePath = studentData.imagePath || studentData.image || studentData.photo;
+        return getImageUrl(imagePath) || PLACEHOLDER_AVATAR;
+    };
 
-        if (imagePath && (imagePath.startsWith('http://') || imagePath.startsWith('https://'))) {
-            return imagePath;
-        }
-
-        if (imagePath) {
-            const url = getImageUrl(imagePath);
-            if (url) return url;
-        }
-
-        const studentId = studentData.id;
-        if (studentId) {
-            const url = getImageUrl(`${studentId}.jpg`);
-            if (url) return url;
-        }
-
-        return PLACEHOLDER_AVATAR;
+    const handleStudentImageError = (event) => {
+        event.currentTarget.onerror = null;
+        event.currentTarget.src = PLACEHOLDER_AVATAR;
     };
 
     const getCourseNumber = (course) => {
@@ -89,7 +78,7 @@ const StudentsListCard = ({ student }) => {
 
     return (
         <div className="studentsCard">
-            <img className="studentsCard__image" src={imageSrc} alt={`Фото ${fullName}`} />
+            <img className="studentsCard__image" src={imageSrc} alt={`Фото ${fullName}`} onError={handleStudentImageError} />
             <div className="studentsCard__content">
                 <div className="studentsCard__side">
                     <div className="studentsCard__header">
