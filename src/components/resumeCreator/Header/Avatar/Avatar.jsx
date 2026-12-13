@@ -12,12 +12,16 @@ const Avatar = ({
     onClick,
     onMenuAction,
     expanded = false,
+    showAccount = false,
     firstName = '',
     lastName = '',
     roleLabel = '',
 }) => {
     const rootRef = useRef(null);
     const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || 'Пользователь';
+    const menuItems = showAccount
+        ? [{ id: 'account', label: 'Аккаунт' }, ...MENU_ITEMS]
+        : MENU_ITEMS;
 
     useEffect(() => {
         if (!expanded) return undefined;
@@ -77,7 +81,7 @@ const Avatar = ({
 
             {expanded ? (
                 <div className="studentCreatorHeader__avatarMenu" role="menu">
-                    {MENU_ITEMS.map((item) => (
+                    {menuItems.map((item) => (
                         <button
                             key={item.id}
                             type="button"

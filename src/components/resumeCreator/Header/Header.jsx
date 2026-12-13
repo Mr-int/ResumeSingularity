@@ -340,6 +340,11 @@ const Header = ({
     const handleAvatarMenu = async (actionId) => {
         setAvatarExpanded(false);
 
+        if (actionId === 'account' && isRecruiter) {
+            goAuthed('/profile');
+            return;
+        }
+
         if (actionId === 'bug') {
             window.location.href = 'mailto:support@resumesingularity.ru?subject=Нашли%20ошибку';
             return;
@@ -390,6 +395,7 @@ const Header = ({
                                 src={displayAvatarSrc}
                                 onClick={handleAvatar}
                                 onMenuAction={handleAvatarMenu}
+                                showAccount={isRecruiter}
                                 alt="Профиль"
                                 expanded={avatarExpanded}
                                 firstName={profileUser.firstName}
