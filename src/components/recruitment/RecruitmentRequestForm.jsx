@@ -115,7 +115,7 @@ const RecruitmentRequestForm = ({
                             <div className="requestForm__row requestForm__row--primary">
                                 <div className="requestForm__field">
                                     <label className="requestForm__label" htmlFor={fieldId('company')}>
-                                        Компания
+                                        Название заявки
                                         {companyReadOnly ? null : requiredSuffix}
                                     </label>
                                     <input
