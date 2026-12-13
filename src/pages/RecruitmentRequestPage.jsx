@@ -53,12 +53,6 @@ import {
 import './catalog.css';
 import './requestsPage.css';
 
-const readyLabel = (value) => {
-    if (value === true) return 'Да';
-    if (value === false) return 'Нет';
-    return 'Не указано';
-};
-
 const AUTOSAVE_DELAY_MS = 1200;
 
 const RecruitmentRequestPage = () => {
@@ -140,7 +134,11 @@ const RecruitmentRequestPage = () => {
         const responsesOk = responseResult.status === 'fulfilled';
         const rowForm = formFromRequest(row);
         const localDraft = readRequestDraft(requestDraftKey(id));
-        const nextForm = localDraft?.form ? { ...rowForm, ...localDraft.form } : rowForm;
+        const nextForm = localDraft?.form
+            // Компания приходит с сервера (у работодателя — из профиля) и не должна
+            // перекрываться старым локальным снимком формы.
+            ? { ...rowForm, ...localDraft.form, companyName: rowForm.companyName }
+            : rowForm;
         setRequest(row);
         setForm(nextForm);
         setEditing(false);
@@ -255,6 +253,13 @@ const RecruitmentRequestPage = () => {
         setEditing(true);
         navigate(location.pathname, { replace: true, state: null });
     }, [canManage, location.pathname, location.state, navigate, request]);
+
+    useEffect(() => {
+        const message = location.state?.notice;
+        if (!message) return;
+        setNotice(message);
+        navigate(location.pathname, { replace: true, state: null });
+    }, [location.pathname, location.state, navigate]);
 
     // Неизвестное состояние карточки/откликов не превращается в «отклика нет».
     const ownResponseState = resolveOwnResponse({
@@ -563,6 +568,7 @@ const RecruitmentRequestPage = () => {
                                 skills={skills}
                                 disabled={saving}
                                 allowIncomplete={draft}
+                                companyReadOnly={isRecruiter}
                                 error={error}
                                 notice={notice}
                                 actions={(

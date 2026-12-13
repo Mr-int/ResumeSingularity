@@ -50,7 +50,6 @@ const Header = ({
     /** Вакансии доступны только когда резюме заполнено до конца */
     resumeComplete = false,
     onMessagesClick,
-    onAvatarClick,
     avatarSrc,
 }) => {
     const navigate = useNavigate();
@@ -340,23 +339,6 @@ const Header = ({
 
     const handleAvatarMenu = async (actionId) => {
         setAvatarExpanded(false);
-
-        if (actionId === 'account') {
-            // У партнёра «Профиль» убран из основной навигации — ведём в тот же
-            // существующий раздел профиля через меню аватара.
-            if (isRecruiter) {
-                goAuthed('/profile');
-                return;
-            }
-
-            if (onAvatarClick) {
-                onAvatarClick();
-                return;
-            }
-
-            goAuthed('/account');
-            return;
-        }
 
         if (actionId === 'bug') {
             window.location.href = 'mailto:support@resumesingularity.ru?subject=Нашли%20ошибку';

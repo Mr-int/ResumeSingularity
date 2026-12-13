@@ -4,12 +4,15 @@ import Header from '../components/header/Header.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
 import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
 import { getStoredRole } from '../services/authApi.js';
+import { getRecruiterMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
+    createRecruitmentDraft,
     createRecruitmentRequest,
     listCatalogCities,
 } from '../services/recruitmentApi.js';
 import {
+    draftPayloadFromForm,
     emptyRequestForm,
     payloadFromForm,
 } from '../utils/recruitmentForm.js';
@@ -43,6 +46,7 @@ const CreateRecruitmentRequestPage = () => {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [companyHint, setCompanyHint] = useState('');
     const [draftNotice, setDraftNotice] = useState(
         initialDraft?.form ? 'Черновик восстановлен' : '',
     );
@@ -61,7 +65,8 @@ const CreateRecruitmentRequestPage = () => {
             getAllSpecialities(),
             listCatalogCities(),
             getAllSkills(),
-        ]).then(([specialityResult, cityResult, skillResult]) => {
+            getRecruiterMe(),
+        ]).then(([specialityResult, cityResult, skillResult, profileResult]) => {
             if (cancelled) return;
             setSpecialities(specialityResult.status === 'fulfilled' ? specialityResult.value || [] : []);
             setCities(cityResult.status === 'fulfilled' ? cityResult.value || [] : []);
@@ -71,6 +76,25 @@ const CreateRecruitmentRequestPage = () => {
                     ? 'Справочники специальностей, городов и навыков временно недоступны — часть полей формы может быть пустой.'
                     : '',
             );
+
+            // Компания работодателя — часть профиля, а не пользовательское название заявки.
+            const companyName = String(
+                profileResult.status === 'fulfilled' ? profileResult.value?.companyName || '' : '',
+            ).trim();
+
+            if (companyName) {
+                setForm((current) => ({ ...current, companyName }));
+                setCompanyHint('');
+            } else if (profileResult.status === 'fulfilled') {
+                setCompanyHint(
+                    'В профиле работодателя не указано название компании. Добавьте его в настройках профиля.',
+                );
+            } else {
+                setCompanyHint(
+                    'Не удалось загрузить название компании из профиля. Заявка всё равно будет создана от имени компании в вашем профиле.',
+                );
+            }
+
             setDictionariesLoading(false);
         });
 
@@ -79,10 +103,13 @@ const CreateRecruitmentRequestPage = () => {
         };
     }, [isRecruiter]);
 
-    /** Черновик новой заявки до явного создания хранится только локально. */
+    /**
+     * Локальная страховка на время заполнения. Серверный черновик создаётся
+     * отдельно по кнопке «В черновик».
+     */
     async function persistDraft(sourceForm) {
         writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, null);
-        setDraftNotice('Черновик сохранён');
+        setDraftNotice('Черновик сохранён локально');
         return { local: true };
     }
 
@@ -181,13 +208,32 @@ const CreateRecruitmentRequestPage = () => {
         setNotice('');
         setDraftNotice('');
         setSaving(true);
+        let target = null;
         try {
             await waitForAutosave();
-            await persistDraft(form);
+            const payload = draftPayloadFromForm(form);
+            const savedDraft = await createRecruitmentDraft(payload);
+            clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
+
+            const draftId = savedDraft?.id;
+            target = draftId == null || draftId === ''
+                ? {
+                    path: '/recruitment-requests',
+                    options: { state: { notice: 'Черновик сохранён' } },
+                }
+                : {
+                    path: `/recruitment-requests/${encodeURIComponent(String(draftId))}`,
+                    options: { replace: true, state: { notice: 'Черновик сохранён' } },
+                };
+        } catch (draftError) {
+            // Локальная копия остаётся, чтобы данные не пропали при сетевой ошибке.
             autosaveStoppedRef.current = false;
+            console.error('[Recruitment] draft creation failed', draftError);
+            setError(userFacingError(draftError, 'Не удалось сохранить черновик'));
         } finally {
             setSaving(false);
         }
+        if (target) navigate(target.path, target.options);
     }
 
     return (
@@ -215,6 +261,8 @@ const CreateRecruitmentRequestPage = () => {
                         cities={cities}
                         skills={skills}
                         disabled={saving}
+                        companyReadOnly
+                        companyHint={companyHint}
                         error={error}
                         notice={draftNotice || notice}
                         actions={(

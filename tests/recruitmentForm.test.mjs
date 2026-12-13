@@ -6,6 +6,7 @@ import {
     formFromRequest,
     payloadFromForm,
 } from '../src/utils/recruitmentForm.js';
+import { userFacingError } from '../src/utils/userFacingError.js';
 
 const fullForm = () => ({
     ...emptyRequestForm(),
@@ -102,16 +103,76 @@ test('14. форма заявки восстанавливает новые по
     assert.equal(form.paperwork, 'SELF_EMPLOYED');
     assert.equal(form.engagement, 'PROJECT_WORK');
     assert.equal(form.weeklyLoad, 'UP_TO_10');
-    assert.equal(form.publishedFrom, '2026-12-01T09:00');
+    assert.equal(form.publishedFrom, '2026-12-01');
 });
 
 test('15. некорректное окно публикации отклоняется до запроса', () => {
     assert.throws(
         () => draftPayloadFromForm({
             ...emptyRequestForm(),
-            publishedFrom: '2026-12-31T18:00',
-            publishedTo: '2026-12-01T09:00',
+            publishMode: 'scheduled',
+            publishedFrom: '2026-12-31',
+            publishedTo: '2026-12-01',
         }),
-        /Начало публикации позже её конца/,
+        (error) => {
+            assert.match(error.message, /Начало публикации позже её конца/);
+            assert.equal(error.validation, true);
+            return true;
+        },
+    );
+});
+
+test('16. название компании обязательно только для админского создания', () => {
+    const formWithoutCompany = { ...fullForm(), companyName: '   ' };
+
+    const recruiterPayload = payloadFromForm(formWithoutCompany);
+    assert.equal(recruiterPayload.companyName, null);
+    assert.deepEqual(recruiterPayload.specialityIds, [1, 2]);
+    assert.deepEqual(recruiterPayload.cityIds, [7]);
+
+    assert.throws(
+        () => payloadFromForm(formWithoutCompany, { requireCompanyName: true }),
+        /Укажите название компании/,
+    );
+
+    // Черновик можно сохранить без компании независимо от роли.
+    assert.equal(draftPayloadFromForm(formWithoutCompany).companyName, null);
+});
+
+test('17. полная заявка не отправляет пустые специальности или города', () => {
+    assert.throws(
+        () => payloadFromForm({ ...fullForm(), specialityIds: [] }),
+        /Выберите хотя бы одну специальность/,
+    );
+    assert.throws(
+        () => payloadFromForm({ ...fullForm(), cityIds: [] }),
+        /Выберите хотя бы один город/,
+    );
+});
+
+test('18. текст ошибок формы и валидации API не теряется', () => {
+    let formError = null;
+    try {
+        payloadFromForm(emptyRequestForm());
+    } catch (error) {
+        formError = error;
+    }
+    assert.equal(
+        userFacingError(formError, 'Не удалось создать заявку'),
+        'Заполните задачи, требования и условия работы',
+    );
+
+    const apiError = new Error('Укажите специальности и города');
+    apiError.status = 400;
+    assert.equal(
+        userFacingError(apiError, 'Не удалось сохранить черновик'),
+        'Укажите специальности и города',
+    );
+
+    const unreadableError = new Error('HTTP error! status: 500');
+    unreadableError.status = 400;
+    assert.equal(
+        userFacingError(unreadableError, 'Не удалось сохранить черновик'),
+        'Не удалось сохранить черновик',
     );
 });

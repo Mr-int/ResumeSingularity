@@ -89,7 +89,7 @@ export const getRequestById = () => {
 export const getMainStatus = () => apiClientJson('main/status', { method: 'GET' });
 
 /**
- * URL для картинки через /main/photo/{image_path}
+ * URL для картинки через /api/v1/main/photo/{image_path}
  * (используй в <img src="...">, чтобы не возиться с blob).
  */
 export const getMainPhotoUrl = (imagePath) => getImageUrl(imagePath);

@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import profileStockIco from '../../../../assets/icons/profileStockIco.png';
 
 const MENU_ITEMS = [
-    { id: 'account', label: 'Аккаунт' },
     { id: 'bug', label: 'Нашли ошибку?' },
     { id: 'logout', label: 'Выйти', logout: true },
 ];

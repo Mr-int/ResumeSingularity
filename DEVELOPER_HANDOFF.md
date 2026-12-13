@@ -141,10 +141,10 @@ src/
 ### 6.2 Фото
 
 ```js
-getImageUrl('filename.jpg') // → /api/main/photo/filename.jpg
+getImageUrl('filename.jpg') // → {API_BASE_URL}/main/photo/filename.jpg, например /plt/api/v1/main/photo/filename.jpg
 ```
 
-404 на фото — часто файл отсутствует в хранилище при наличии `imagePath` в DTO. В чатах на `<img>` вешали `onError` → инициалы (панель профиля **убрана**).
+Фото запрашиваются через версионированный маршрут `{API_BASE_URL}/main/photo/{image_path}`. При `404` проверьте, что файл существует в хранилище по `imagePath` из DTO. В чатах на `<img>` вешали `onError` → инициалы (панель профиля **убрана**).
 
 ### 6.3 Пагинация Spring
 
@@ -263,7 +263,7 @@ extractChatPageItems(res) // chatApi.js
 |---------|-----|-------------|
 | `GET .../messages` → 500 | Бэкенд | Часто связано с `sort`; фронт делает fallback без sort. Если 500 остаётся — смотреть логи API |
 | Дубли чатов в БД | Бэкенд | Фронт скрывает в списке; **история** в старых chat id не объединяется |
-| 404 на `/api/main/photo/...` | Хранилище | Нет файла для `imagePath` |
+| 404 на `/api/v1/main/photo/...` | Хранилище или URL | Проверьте путь `imagePath` и наличие файла в хранилище |
 | 403 на `student/me` | Ожидаемо для рекрутера | Не баг |
 | Cookies `false` в логах AUTH | HttpOnly | Сессия может работать через include |
 | Нет real-time чатов | Архитектура | Нужен WebSocket/polling на бэкенде + подписка на фронте |

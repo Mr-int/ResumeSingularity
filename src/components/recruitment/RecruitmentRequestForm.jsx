@@ -27,6 +27,8 @@ const RecruitmentRequestForm = ({
     error = '',
     notice = '',
     allowIncomplete = false,
+    companyReadOnly = false,
+    companyHint = '',
 }) => {
     const base = useId();
     const fieldId = (name) => `${base}-${name}`;
@@ -36,6 +38,7 @@ const RecruitmentRequestForm = ({
     const selectedCities = Array.isArray(form.cityIds) ? form.cityIds.map(Number) : [];
     const selectedSkills = Array.isArray(form.skillIds) ? form.skillIds.map(Number) : [];
     const paid = form.paid === true;
+    const requiredSuffix = allowIncomplete ? '' : ' *';
 
     const selectField = (name, label, options, {
         required = false,
@@ -45,7 +48,7 @@ const RecruitmentRequestForm = ({
         <div className="requestForm__field">
             <label className="requestForm__label" htmlFor={fieldId(name)}>
                 {label}
-                {required ? ' *' : ''}
+                {required ? requiredSuffix : ''}
                 {extraHint ? <span className="requestForm__optional"> {extraHint}</span> : null}
             </label>
             <div className="requestForm__selectWrap">
@@ -104,23 +107,33 @@ const RecruitmentRequestForm = ({
                     <section className="requestForm__section">
                         <h2 className="requestForm__sectionTitle">
                             Основная информация
-                            <span className="requestForm__required">(*обязательные)</span>
+                            <span className="requestForm__required">
+                                {allowIncomplete ? '(можно заполнить позже)' : '(*обязательные)'}
+                            </span>
                         </h2>
                         <div className="requestForm__fields">
                             <div className="requestForm__row requestForm__row--primary">
                                 <div className="requestForm__field">
                                     <label className="requestForm__label" htmlFor={fieldId('company')}>
-                                        Название заявки
+                                        Компания
+                                        {companyReadOnly ? null : requiredSuffix}
                                     </label>
                                     <input
                                         id={fieldId('company')}
                                         type="text"
                                         maxLength={255}
-                                        placeholder="Например, UX/UI-дизайнер на стажировку"
+                                        placeholder="Например, ООО «Ромашка»"
                                         disabled={disabled}
+                                        readOnly={companyReadOnly}
+                                        aria-readonly={companyReadOnly || undefined}
                                         value={form.companyName ?? ''}
                                         onChange={(event) => set({ companyName: event.target.value })}
                                     />
+                                    {companyReadOnly ? (
+                                        <span className="requestForm__optional">
+                                            {companyHint || 'Название компании берётся из профиля работодателя.'}
+                                        </span>
+                                    ) : null}
                                 </div>
                                 {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
                             </div>
@@ -128,7 +141,7 @@ const RecruitmentRequestForm = ({
                             <div className="requestForm__row">
                                 <div className="requestForm__field">
                                     <label className="requestForm__label" htmlFor={fieldId('count')}>
-                                        Сколько студентов нужно *
+                                        Сколько студентов нужно{requiredSuffix}
                                     </label>
                                     <input
                                         id={fieldId('count')}
@@ -142,8 +155,8 @@ const RecruitmentRequestForm = ({
                                 </div>
                             </div>
 
-                            {chipGroup('speciality', 'Специальности *', specialities, selectedSpecialities)}
-                            {chipGroup('city', 'Города *', cities, selectedCities)}
+                            {chipGroup('speciality', `Специальности${requiredSuffix}`, specialities, selectedSpecialities)}
+                            {chipGroup('city', `Города${requiredSuffix}`, cities, selectedCities)}
                         </div>
                     </section>
 
@@ -155,7 +168,7 @@ const RecruitmentRequestForm = ({
                         <div className="requestForm__fields">
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('tasks')}>
-                                    Задачи *
+                                    Задачи{requiredSuffix}
                                 </label>
                                 <textarea
                                     id={fieldId('tasks')}
@@ -168,7 +181,7 @@ const RecruitmentRequestForm = ({
                             </div>
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('qual')}>
-                                    Требования к квалификации *
+                                    Требования к квалификации{requiredSuffix}
                                 </label>
                                 <textarea
                                     id={fieldId('qual')}
@@ -243,7 +256,7 @@ const RecruitmentRequestForm = ({
                             </div>
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('work')}>
-                                    Условия работы *
+                                    Условия работы{requiredSuffix}
                                 </label>
                                 <textarea
                                     id={fieldId('work')}
@@ -341,11 +354,12 @@ const RecruitmentRequestForm = ({
                     </div>
 
                     <p className="requestForm__publicationHint">
-                        Название карточки берётся из поля «Название заявки», а если оно не заполнено —
-                        по выбранной специальности.
-                        Поля со звёздочкой обязательны для публикации; черновик можно сохранить неполным.
+                        Карточка подписывается названием компании. У работодателя оно берётся
+                        из профиля, у администратора указывается в заявке.
+                        {allowIncomplete
+                            ? ' Черновик можно сохранить неполным — обязательные поля проверим при публикации.'
+                            : ' Поля со звёздочкой обязательны для публикации; черновик можно сохранить неполным.'}
                     </p>
-
                     {actions ? <div className="requestForm__actions">{actions}</div> : null}
                     {error ? <p className="requestForm__error" role="alert">{error}</p> : null}
                     {notice ? <p className="requestForm__notice" role="status">{notice}</p> : null}

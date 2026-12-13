@@ -110,8 +110,26 @@ async function handleOfflineRequest(input, init = {}) {
             : data.requests;
         return json(page(requests, requestUrl));
     }
+    if (path === 'recruitment-requests/drafts' && method === 'POST') {
+        const recruiter = data.recruiters.find((item) => item.id === user.id);
+        const item = {
+            ...payload,
+            id: `demo-draft-${Date.now()}`,
+            recruiterId: user.id,
+            status: 'DRAFT',
+            companyName: recruiter?.companyName || payload.companyName || null,
+        };
+        data.requests.push(item); writeState(data); return json(item, 201);
+    }
     if (path === 'recruitment-requests' && method === 'POST') {
-        const item = { ...payload, id: `demo-request-${Date.now()}`, recruiterId: user.id, status: 'OPEN' };
+        const recruiter = data.recruiters.find((item) => item.id === user.id);
+        const item = {
+            ...payload,
+            id: `demo-request-${Date.now()}`,
+            recruiterId: user.id,
+            status: 'OPEN',
+            companyName: recruiter?.companyName || payload.companyName || null,
+        };
         data.requests.push(item); writeState(data); return json(item, 201);
     }
     const requestMatch = path.match(/^recruitment-requests\/([^/]+)(?:\/(.*))?$/);

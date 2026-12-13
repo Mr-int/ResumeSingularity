@@ -44,6 +44,13 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
+/** Ошибка заполнения формы: её текст можно показывать пользователю как есть. */
+const validationError = (message) => {
+    const error = new Error(message);
+    error.validation = true;
+    return error;
+};
+
 const localDateString = (date = new Date()) => {
     const pad = (value) => String(value).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -59,7 +66,7 @@ const parseSalary = (value) => {
     if (!text) return null;
     const amount = Number(text);
     if (!Number.isInteger(amount) || amount < 0) {
-        throw new Error('Зарплата — целое число от 0');
+        throw validationError('Зарплата — целое число от 0');
     }
     return amount;
 };
@@ -121,7 +128,8 @@ export function formFromRequest(row) {
     };
 }
 
-function buildPayload(source, { draft }) {
+function buildPayload(source, { draft, requireCompanyName = false }) {
+    const companyName = optionalText(source.companyName);
     const tasks = String(source.tasks ?? '').trim();
     const qualificationRequirements = String(source.qualificationRequirements ?? '').trim();
     const workConditions = String(source.workConditions ?? '').trim();
@@ -136,22 +144,22 @@ function buildPayload(source, { draft }) {
     const today = localDateString();
 
     if (source.publishedFrom && !publishedFromInput) {
-        throw new Error('Проверьте дату начала публикации');
+        throw validationError('Проверьте дату начала публикации');
     }
     if (source.publishedTo && !publishedTo) {
-        throw new Error('Проверьте дату окончания публикации');
+        throw validationError('Проверьте дату окончания публикации');
     }
     if (!draft && source.publishMode === 'scheduled' && !publishedFrom) {
-        throw new Error('Укажите дату начала публикации');
+        throw validationError('Укажите дату начала публикации');
     }
     if (!draft && publishedFrom && publishedFrom.slice(0, 10) < today) {
-        throw new Error('Дата начала публикации не может быть в прошлом');
+        throw validationError('Дата начала публикации не может быть в прошлом');
     }
     if (!draft && publishedTo && publishedTo.slice(0, 10) < today) {
-        throw new Error('Дата окончания публикации не может быть в прошлом');
+        throw validationError('Дата окончания публикации не может быть в прошлом');
     }
     if (publishedFrom && publishedTo && publishedFrom > publishedTo) {
-        throw new Error('Начало публикации позже её конца');
+        throw validationError('Начало публикации позже её конца');
     }
 
     const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
@@ -159,14 +167,19 @@ function buildPayload(source, { draft }) {
     const salary = paid ? parseSalary(source.salary) : null;
 
     if (!draft) {
+        // У работодателя название компании берётся из профиля на сервере,
+        // поэтому этот пункт включается только для админского создания заявки.
+        if (requireCompanyName && !companyName) {
+            throw validationError('Укажите название компании');
+        }
         if (!tasks || !qualificationRequirements || !workConditions) {
-            throw new Error('Заполните задачи, требования и условия работы');
+            throw validationError('Заполните задачи, требования и условия работы');
         }
         if (!Number.isInteger(studentCount) || studentCount < 1) {
-            throw new Error('Укажите число студентов от 1');
+            throw validationError('Укажите число студентов от 1');
         }
-        if (!specialityIds.length) throw new Error('Выберите хотя бы одну специальность');
-        if (!cityIds.length) throw new Error('Выберите хотя бы один город');
+        if (!specialityIds.length) throw validationError('Выберите хотя бы одну специальность');
+        if (!cityIds.length) throw validationError('Выберите хотя бы один город');
     }
 
     let readyToRequestStudents = null;
@@ -180,8 +193,9 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
-        // API заявки хранит пользовательское название в поле companyName.
-        companyName: optionalText(source.companyName),
+        // Название компании. Для работодателя сервер подставляет его из профиля,
+        // для администратора оно приходит из формы.
+        companyName,
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,
         workConditions: workConditions || null,
@@ -204,8 +218,8 @@ function buildPayload(source, { draft }) {
 }
 
 /** Полная заявка: обязательные поля проверяются до запроса. */
-export function payloadFromForm(form) {
-    return buildPayload(form || {}, { draft: false });
+export function payloadFromForm(form, { requireCompanyName = false } = {}) {
+    return buildPayload(form || {}, { draft: false, requireCompanyName });
 }
 
 /** Черновик: незаполненные поля допустимы, массивы всё равно отправляются, чтобы не стереть связи. */

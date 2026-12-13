@@ -10,12 +10,6 @@ export const API_BASE_URL = withTrailingSlash(
     import.meta.env.VITE_API_BASE_URL || defaultApiBase,
 );
 
-// Фото обслуживаются старым, не версионированным маршрутом /api/main/photo.
-// В dev оставляем /api/v1: Vite proxy снимает этот префикс перед отправкой на API.
-const photoApiBase = import.meta.env.DEV
-    ? API_BASE_URL
-    : withTrailingSlash(API_BASE_URL.replace(/\/v\d+\/?$/, '/'));
-
 export const getImageUrl = (imagePath) => {
     if (!imagePath) return null;
 
@@ -26,5 +20,5 @@ export const getImageUrl = (imagePath) => {
     const cleanPath = rawPath
         .replace(/^\/+/, '')
         .replace(/^(?:.*\/)?(?:api\/)?(?:v\d+\/)?main\/photo\//i, '');
-    return `${photoApiBase}main/photo/${cleanPath}`;
+    return `${API_BASE_URL}main/photo/${cleanPath}`;
 };
