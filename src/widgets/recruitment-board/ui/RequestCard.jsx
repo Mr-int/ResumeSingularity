@@ -1,6 +1,98 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { LocationIcon, PencilIcon, ResponsesIcon, UsersIcon } from './icons.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { LocationIcon, ResponsesIcon, UsersIcon } from './icons.jsx';
 import { deadlineText, requestCity, requestKind, requestStatusMeta, requestTitle, studentsText } from '../../../entities/recruitment-request/index.js';
+
+const RequestCardMenu = ({ request, requestUrl, onCloseRequest, closing = false }) => {
+    const navigate = useNavigate();
+    const [open, setOpen] = useState(false);
+    const rootRef = useRef(null);
+    const normalizedStatus = String(request?.status || '').toUpperCase();
+    const canClose = normalizedStatus === 'OPEN';
+
+    useEffect(() => {
+        if (!open) return undefined;
+
+        const handleMouseDown = (event) => {
+            if (!rootRef.current?.contains(event.target)) setOpen(false);
+        };
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+
+        document.addEventListener('mousedown', handleMouseDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleMouseDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [open]);
+
+    const handleEdit = () => {
+        setOpen(false);
+        navigate(requestUrl, { state: { editRequest: true } });
+    };
+
+    const handleClose = () => {
+        setOpen(false);
+        onCloseRequest?.(request);
+    };
+
+    return (
+        <div
+            className={`requestsPage__dropdown${open ? ' is-open' : ''}`}
+            ref={rootRef}
+        >
+            <button
+                type="button"
+                className="requestsPage__dropdownTrigger"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label="Открыть меню заявки"
+                onClick={(event) => {
+                    event.stopPropagation();
+                    setOpen((current) => !current);
+                }}
+            >
+                <span className="requestsPage__dropdownDots" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                </span>
+            </button>
+
+            <ul
+                className="requestsPage__dropdownMenu"
+                role="menu"
+                aria-hidden={!open}
+            >
+                <li className="requestsPage__dropdownItem" role="none">
+                    <button
+                        type="button"
+                        className="requestsPage__dropdownButton"
+                        role="menuitem"
+                        onClick={handleEdit}
+                    >
+                        Редактировать
+                    </button>
+                </li>
+                {canClose ? (
+                    <li className="requestsPage__dropdownItem" role="none">
+                        <button
+                            type="button"
+                            className="requestsPage__dropdownButton"
+                            role="menuitem"
+                            disabled={closing}
+                            onClick={handleClose}
+                        >
+                            {closing ? 'Закрытие…' : 'Закрыть заявку'}
+                        </button>
+                    </li>
+                ) : null}
+            </ul>
+        </div>
+    );
+};
 
 const RequestCard = ({
     request,
@@ -9,6 +101,8 @@ const RequestCard = ({
     responsesCount = 0,
     responsesState,
     onOpenResponses,
+    onCloseRequest,
+    closing = false,
 }) => {
     const navigate = useNavigate();
     const status = requestStatusMeta(request?.status);
@@ -90,15 +184,12 @@ const RequestCard = ({
                 )}
 
                 <div className="requestsPage__cardActions">
-                    <Link
-                        className="requestsPage__mini"
-                        to={requestUrl}
-                        state={{ editRequest: true }}
-                        aria-label="Редактировать заявку"
-                        title="Редактировать"
-                    >
-                        <PencilIcon />
-                    </Link>
+                    <RequestCardMenu
+                        request={request}
+                        requestUrl={requestUrl}
+                        onCloseRequest={onCloseRequest}
+                        closing={closing}
+                    />
                 </div>
             </div>
         </article>

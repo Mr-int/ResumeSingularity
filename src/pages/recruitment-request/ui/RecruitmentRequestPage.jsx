@@ -611,56 +611,18 @@ const RecruitmentRequestPage = () => {
                             </div>
                         ) : null}
 
-                        {isStudent ? (
-                            <section className="catalog__block catalog__detailStudentResponse">
-                                <h2 className="catalog__blockTitle">Мой отклик</h2>
-                                {!cardReady ? (
-                                    <p className="catalog__meta">Загрузка отклика…</p>
-                                ) : !responsesLoaded ? (
-                                    <>
-                                        <p className="catalog__error" role="alert">
-                                            Не удалось проверить, отправлен ли отклик. Повторите загрузку.
-                                        </p>
-                                        <div className="catalog__formActions">
-                                            <button
-                                                type="button"
-                                                className="catalog__btn catalog__btn--ghost"
-                                                onClick={load}
-                                            >
-                                                Повторить
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : !cardId ? (
-                                    <p className="catalog__meta">
-                                        Не удалось определить карточку студента. Обновите страницу.
-                                    </p>
-                                ) : ownResponse ? (
-                                    <p>
-                                        <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
-                                            {labelOf(RESPONSE_STATUS, ownResponse.status)}
-                                        </span>
-                                    </p>
-                                ) : (
-                                    <>
-                                        <p className="catalog__meta">
-                                            {open ? 'Откликнитесь, если заявка вам подходит.' : 'Заявка недоступна для отклика.'}
-                                        </p>
-                                        <div className="catalog__formActions">
-                                            <button
-                                                type="button"
-                                                className="catalog__btn"
-                                                disabled={saving || !open}
-                                                onClick={handleRespond}
-                                            >
-                                                {saving ? 'Отправка…' : 'Откликнуться'}
-                                            </button>
-                                        </div>
-                                    </>
-                                )}
-                            </section>
+                        {isStudent && cardReady && responsesLoaded && cardId && !ownResponse ? (
+                            <div className="catalog__actions catalog__detailActions">
+                                <button
+                                    type="button"
+                                    className="catalog__btn catalog__btn--white catalog__detailRespondAction"
+                                    disabled={saving || !open}
+                                    onClick={handleRespond}
+                                >
+                                    {saving ? 'Отправка…' : 'Откликнуться'}
+                                </button>
+                            </div>
                         ) : null}
-
                         </div>
 
                         {canManage ? (
@@ -747,6 +709,37 @@ const RecruitmentRequestPage = () => {
                                                 );
                                             })}
                                         </ul>
+                                    )}
+                                </section>
+                            </aside>
+                        ) : null}
+
+                        {isStudent ? (
+                            <aside className="catalog__detailRight">
+                                <h2 className="catalog__detailResponsesHeading">Мой отклик</h2>
+                                <section
+                                    className="catalog__block catalog__detailResponses catalog__detailResponses--empty catalog__detailStudentResponse"
+                                    aria-label="Мой отклик"
+                                >
+                                    {!cardReady ? (
+                                        <p>Загрузка отклика…</p>
+                                    ) : !responsesLoaded ? (
+                                        <div className="catalog__detailResponsesState" role="alert">
+                                            <p>Не удалось проверить, отправлен ли отклик. Повторите загрузку.</p>
+                                            <button type="button" className="catalog__detailResponsesRetry" onClick={load}>
+                                                Повторить
+                                            </button>
+                                        </div>
+                                    ) : !cardId ? (
+                                        <p>Не удалось определить карточку студента. Обновите страницу.</p>
+                                    ) : ownResponse ? (
+                                        <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
+                                            {labelOf(RESPONSE_STATUS, ownResponse.status)}
+                                        </span>
+                                    ) : (
+                                        <p>
+                                            {open ? 'Откликнитесь, если заявка вам подходит.' : 'Заявка недоступна для отклика.'}
+                                        </p>
                                     )}
                                 </section>
                             </aside>

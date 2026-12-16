@@ -837,8 +837,38 @@ a.catalog__detailResponseName:hover {
     background: #e95a5740;
 }
 
+.catalog__detailActions .catalog__btn--detailRespondAction {
+    width: 252px;
+}
+
 .catalog__detailStudentResponse {
     width: 100%;
+}
+
+.catalog__detailStudentResponse p {
+    margin: 0;
+    padding: 0 20px;
+    color: #8a8a8a;
+    font-family: 'StratosSemiLight', sans-serif;
+    font-size: 14px;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.catalog__detailStudentResponse .catalog__detailResponsesState {
+    display: grid;
+    min-height: 100%;
+    align-content: center;
+    justify-items: center;
+    gap: 12px;
+    color: #8a8a8a;
+    font-size: 13px;
+    text-align: center;
+}
+
+.catalog__detailStudentResponse .catalog__detailResponsesState p {
+    padding: 0;
+    font-size: 13px;
 }
 
 .catalog__hero {

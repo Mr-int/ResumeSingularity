@@ -107,6 +107,7 @@ const RecruiterRequestsPage = () => {
     const [notice, setNotice] = useState('');
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
+    const [closingId, setClosingId] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const load = useCallback(async () => {
@@ -365,6 +366,24 @@ const RecruiterRequestsPage = () => {
         setResponseRequestFilter('');
     };
 
+    async function handleCloseRequest(request) {
+        if (!request?.id || String(request?.status || '').toUpperCase() !== 'OPEN') return;
+        setClosingId(String(request.id));
+        setNotice('');
+        setError('');
+        try {
+            await closeRecruitmentRequest(request.id);
+            setRequests((current) => current.map((row) => (
+                String(row.id) === String(request.id) ? { ...row, status: 'CLOSED' } : row
+            )));
+            setNotice('Заявка закрыта');
+        } catch (closeError) {
+            setError(closeError?.message || 'Не удалось закрыть заявку');
+        } finally {
+            setClosingId(null);
+        }
+    }
+
     async function handleDecision(response, accept) {
         if (!response || response.id == null || response.requestId == null) return;
         if (response.status !== 'PENDING' || response.request?.status !== 'OPEN') return;
@@ -452,6 +471,8 @@ const RecruiterRequestsPage = () => {
                                         responsesCount={responseCounts[String(request.id)] || 0}
                                         responsesState={responseStates[String(request.id)]}
                                         onOpenResponses={handleOpenResponses}
+                                        onCloseRequest={handleCloseRequest}
+                                        closing={closingId === String(request.id)}
                                     />
                                 ))}
                             </div>
