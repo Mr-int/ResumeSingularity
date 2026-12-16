@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, WEEKLY_LOAD } from '../../../entities/recruitment-request/index.js';
 import { DateTimePicker } from '../../../entities/recruitment-request/index.js';
+import { requestFormCompletion } from '../../../entities/recruitment-request/index.js';
 import './requestForm.css';
 
 function toggleId(ids, id) {
@@ -21,12 +22,15 @@ const RecruitmentRequestForm = ({
     actions = null,
     error = '',
     notice = '',
+    errors = {},
     allowIncomplete = false,
     companyReadOnly = false,
     companyHint = '',
+    requireCompanyName = false,
 }) => {
     const base = useId();
     const fieldId = (name) => `${base}-${name}`;
+    const fieldErrorId = (name) => `${base}-${name}-error`;
     const set = (patch) => onChange({ ...form, ...patch });
 
     const selectedSpecialities = Array.isArray(form.specialityIds) ? form.specialityIds.map(Number) : [];
@@ -34,6 +38,13 @@ const RecruitmentRequestForm = ({
     const selectedSkills = Array.isArray(form.skillIds) ? form.skillIds.map(Number) : [];
     const paid = form.paid === true;
     const requiredSuffix = allowIncomplete ? '' : ' *';
+    const completion = requestFormCompletion(form, { requireCompanyName });
+
+    const fieldError = (name) => (errors[name] ? (
+        <span className="requestForm__fieldError" id={fieldErrorId(name)} role="alert">
+            {errors[name]}
+        </span>
+    ) : null);
 
     const selectField = (name, label, options, {
         required = false,
@@ -51,6 +62,8 @@ const RecruitmentRequestForm = ({
                     id={fieldId(name)}
                     disabled={disabled}
                     value={form[name] ?? ''}
+                    aria-invalid={errors[name] ? 'true' : undefined}
+                    aria-describedby={errors[name] ? fieldErrorId(name) : undefined}
                     onChange={(event) => set({ [name]: event.target.value })}
                 >
                     <option value="">{placeholder}</option>
@@ -60,6 +73,7 @@ const RecruitmentRequestForm = ({
                 </select>
                 <span className="requestForm__chevron" aria-hidden="true" />
             </div>
+            {fieldError(name)}
         </div>
     );
 
@@ -73,6 +87,8 @@ const RecruitmentRequestForm = ({
                     className="requestForm__chips"
                     role="group"
                     aria-labelledby={fieldId(name)}
+                    aria-invalid={errors[`${name}Ids`] ? 'true' : undefined}
+                    aria-describedby={errors[`${name}Ids`] ? fieldErrorId(`${name}Ids`) : undefined}
                 >
                     {items.map((item) => {
                         const id = Number(item.id);
@@ -92,6 +108,7 @@ const RecruitmentRequestForm = ({
                     })}
                 </div>
             ) : null}
+            {fieldError(`${name}Ids`)}
         </div>
     );
 
@@ -107,45 +124,48 @@ const RecruitmentRequestForm = ({
                             </span>
                         </h2>
                         <div className="requestForm__fields">
-                            <div className="requestForm__row requestForm__row--primary">
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('company')}>
-                                        Название заявки
-                                        {companyReadOnly ? null : requiredSuffix}
-                                    </label>
-                                    <input
-                                        id={fieldId('company')}
-                                        type="text"
-                                        maxLength={255}
-                                        placeholder="Например, ООО «Ромашка»"
-                                        disabled={disabled}
-                                        value={form.companyName ?? ''}
-                                        onChange={(event) => set({ companyName: event.target.value })}
-                                    />
-                                    {companyReadOnly ? (
-                                        <span className="requestForm__optional">
-                                            {companyHint || 'Название компании берётся из профиля работодателя.'}
-                                        </span>
-                                    ) : null}
-                                </div>
-                                {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('company')}>
+                                    Название заявки
+                                    {companyReadOnly ? null : requiredSuffix}
+                                </label>
+                                <input
+                                    id={fieldId('company')}
+                                    type="text"
+                                    maxLength={255}
+                                    placeholder="Например, ООО «Ромашка»"
+                                    disabled={disabled}
+                                    value={form.companyName ?? ''}
+                                    aria-invalid={errors.companyName ? 'true' : undefined}
+                                    aria-describedby={errors.companyName ? fieldErrorId('companyName') : undefined}
+                                    onChange={(event) => set({ companyName: event.target.value })}
+                                />
+                                {companyReadOnly ? (
+                                    <span className="requestForm__optional">
+                                        {companyHint || 'Название компании берётся из профиля работодателя.'}
+                                    </span>
+                                ) : null}
+                                {fieldError('companyName')}
                             </div>
 
-                            <div className="requestForm__row">
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('count')}>
-                                        Сколько студентов нужно{requiredSuffix}
-                                    </label>
-                                    <input
-                                        id={fieldId('count')}
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        disabled={disabled}
-                                        value={form.studentCount}
-                                        onChange={(event) => set({ studentCount: event.target.value })}
-                                    />
-                                </div>
+                            {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
+
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('count')}>
+                                    Сколько студентов нужно{requiredSuffix}
+                                </label>
+                                <input
+                                    id={fieldId('count')}
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    disabled={disabled}
+                                    value={form.studentCount}
+                                    aria-invalid={errors.studentCount ? 'true' : undefined}
+                                    aria-describedby={errors.studentCount ? fieldErrorId('studentCount') : undefined}
+                                    onChange={(event) => set({ studentCount: event.target.value })}
+                                />
+                                {fieldError('studentCount')}
                             </div>
 
                             {chipGroup('speciality', `Специальности${requiredSuffix}`, specialities, selectedSpecialities)}
@@ -154,7 +174,7 @@ const RecruitmentRequestForm = ({
                     </section>
 
                     <section className="requestForm__section">
-                        <h2 className="requestForm__sectionTitle">Задачи и требования</h2>
+                        <h2 className="requestForm__sectionTitle">О проекте и задачах</h2>
                         <p className="requestForm__sectionHint">
                             Опишите задачу простыми словами — так студенту проще понять, подходит ли ему заявка.
                         </p>
@@ -169,24 +189,12 @@ const RecruitmentRequestForm = ({
                                     disabled={disabled}
                                     placeholder="Например: собрать лендинг на React, настроить адаптивную вёрстку и подключить формы."
                                     value={form.tasks}
+                                    aria-invalid={errors.tasks ? 'true' : undefined}
+                                    aria-describedby={errors.tasks ? fieldErrorId('tasks') : undefined}
                                     onChange={(event) => set({ tasks: event.target.value })}
                                 />
+                                {fieldError('tasks')}
                             </div>
-                            <div className="requestForm__field">
-                                <label className="requestForm__label" htmlFor={fieldId('qual')}>
-                                    Требования к квалификации{requiredSuffix}
-                                </label>
-                                <textarea
-                                    id={fieldId('qual')}
-                                    rows={5}
-                                    disabled={disabled}
-                                    placeholder="Например: уверенный HTML/CSS, базовый JavaScript, опыт учебных проектов."
-                                    value={form.qualificationRequirements}
-                                    onChange={(event) => set({ qualificationRequirements: event.target.value })}
-                                />
-                            </div>
-
-                            {chipGroup('skill', 'Навыки', skills, selectedSkills)}
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('extra')}>
                                     Прочая информация
@@ -204,49 +212,70 @@ const RecruitmentRequestForm = ({
                     </section>
 
                     <section className="requestForm__section">
-                        <h2 className="requestForm__sectionTitle">Оплата и условия</h2>
+                        <h2 className="requestForm__sectionTitle">Требования к кандидату</h2>
                         <div className="requestForm__fields">
-                            <div className="requestForm__row">
-                                <div className="requestForm__field">
-                                    <span className="requestForm__label">Оплата</span>
-                                    <div className="requestForm__toggleLine">
-                                        <button
-                                            type="button"
-                                            className="requestForm__toggle"
-                                            role="switch"
-                                            aria-checked={paid}
-                                            aria-label="Оплачивается"
-                                            disabled={disabled}
-                                            onClick={() => set({
-                                                paid: !paid,
-                                                salary: !paid ? form.salary : '',
-                                            })}
-                                        />
-                                        <span>Оплачивается</span>
-                                    </div>
-                                </div>
-                                <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('salary')}>
-                                        Зарплата, ₽
-                                    </label>
-                                    <input
-                                        id={fieldId('salary')}
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        disabled={disabled || !paid}
-                                        value={form.salary ?? ''}
-                                        onChange={(event) => set({ salary: event.target.value })}
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('qual')}>
+                                    Требования к квалификации{requiredSuffix}
+                                </label>
+                                <textarea
+                                    id={fieldId('qual')}
+                                    rows={5}
+                                    disabled={disabled}
+                                    placeholder="Например: уверенный HTML/CSS, базовый JavaScript, опыт учебных проектов."
+                                    value={form.qualificationRequirements}
+                                    aria-invalid={errors.qualificationRequirements ? 'true' : undefined}
+                                    aria-describedby={errors.qualificationRequirements ? fieldErrorId('qualificationRequirements') : undefined}
+                                    onChange={(event) => set({ qualificationRequirements: event.target.value })}
+                                />
+                                {fieldError('qualificationRequirements')}
+                            </div>
+
+                            {chipGroup('skill', 'Навыки', skills, selectedSkills)}
+                        </div>
+                    </section>
+
+                    <section className="requestForm__section">
+                        <h2 className="requestForm__sectionTitle">Условия сотрудничества</h2>
+                        <div className="requestForm__fields">
+                            <div className="requestForm__field">
+                                <span className="requestForm__label">Оплата</span>
+                                <div className="requestForm__toggleLine">
+                                    <button
+                                        type="button"
+                                        className="requestForm__toggle"
+                                        role="switch"
+                                        aria-checked={paid}
+                                        aria-label="Оплачивается"
+                                        disabled={disabled}
+                                        onClick={() => set({
+                                            paid: !paid,
+                                            salary: !paid ? form.salary : '',
+                                        })}
                                     />
+                                    <span>Оплачивается</span>
                                 </div>
                             </div>
-                            <div className="requestForm__row">
-                                {selectField('weeklyLoad', 'Нагрузка в неделю', WEEKLY_LOAD)}
-                                {selectField('paperwork', 'Оформление', PAPERWORK)}
+                            <div className="requestForm__field">
+                                <label className="requestForm__label" htmlFor={fieldId('salary')}>
+                                    Зарплата, ₽
+                                </label>
+                                <input
+                                    id={fieldId('salary')}
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    disabled={disabled || !paid}
+                                    value={form.salary ?? ''}
+                                    aria-invalid={errors.salary ? 'true' : undefined}
+                                    aria-describedby={errors.salary ? fieldErrorId('salary') : undefined}
+                                    onChange={(event) => set({ salary: event.target.value })}
+                                />
+                                {fieldError('salary')}
                             </div>
-                            <div className="requestForm__row">
-                                {selectField('engagement', 'Занятость', ENGAGEMENT, { placeholder: 'Любая' })}
-                            </div>
+                            {selectField('weeklyLoad', 'Нагрузка в неделю', WEEKLY_LOAD)}
+                            {selectField('paperwork', 'Оформление', PAPERWORK)}
+                            {selectField('engagement', 'Занятость', ENGAGEMENT, { placeholder: 'Любая' })}
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('work')}>
                                     Условия работы{requiredSuffix}
@@ -257,8 +286,11 @@ const RecruitmentRequestForm = ({
                                     disabled={disabled}
                                     placeholder="Например: гибрид, 3 дня в офисе, гибкое начало дня, наставник на проекте."
                                     value={form.workConditions}
+                                    aria-invalid={errors.workConditions ? 'true' : undefined}
+                                    aria-describedby={errors.workConditions ? fieldErrorId('workConditions') : undefined}
                                     onChange={(event) => set({ workConditions: event.target.value })}
                                 />
+                                {fieldError('workConditions')}
                             </div>
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('schedule')}>
@@ -325,8 +357,10 @@ const RecruitmentRequestForm = ({
                                 value={form.publishedFrom}
                                 placeholder="Выберите дату начала"
                                 disabled={disabled}
+                                invalid={Boolean(errors.publishedFrom)}
                                 onChange={(value) => set({ publishedFrom: value })}
                             />
+                            {fieldError('publishedFrom')}
                         </div>
                     ) : null}
                     <div className="requestForm__dateGroup">
@@ -337,6 +371,7 @@ const RecruitmentRequestForm = ({
                             id={fieldId('to')}
                             value={form.publishedTo}
                             disabled={disabled}
+                            invalid={Boolean(errors.publishedTo)}
                             minDate={form.publishMode === 'scheduled' ? form.publishedFrom?.slice(0, 10) || '' : ''}
                             placeholder="Выберите последний день"
                             onChange={(value) => set({ publishedTo: value })}
@@ -344,6 +379,7 @@ const RecruitmentRequestForm = ({
                         <span className="requestForm__dateHint">
                             Необязательно. В выбранную дату заявка доступна до конца дня.
                         </span>
+                        {fieldError('publishedTo')}
                     </div>
 
                     <p className="requestForm__publicationHint">
@@ -353,6 +389,25 @@ const RecruitmentRequestForm = ({
                             ? ' Черновик можно сохранить неполным — обязательные поля проверим при публикации.'
                             : ' Поля со звёздочкой обязательны для публикации; черновик можно сохранить неполным.'}
                     </p>
+                    <div className="requestForm__completion">
+                        <div className="requestForm__completionHead">
+                            <span className="requestForm__completionLabel">Заполнено</span>
+                            <span className="requestForm__completionValue">{completion.percent}%</span>
+                        </div>
+                        <div
+                            className="requestForm__completionTrack"
+                            role="progressbar"
+                            aria-label="Заполненность заявки"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={completion.percent}
+                        >
+                            <span
+                                className="requestForm__completionBar"
+                                style={{ width: `${completion.percent}%` }}
+                            />
+                        </div>
+                    </div>
                     {actions ? <div className="requestForm__actions">{actions}</div> : null}
                     {error ? <p className="requestForm__error" role="alert">{error}</p> : null}
                     {notice ? <p className="requestForm__notice" role="status">{notice}</p> : null}

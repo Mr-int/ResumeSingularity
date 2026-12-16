@@ -67,6 +67,110 @@ const parseSalary = (value) => {
     return amount;
 };
 
+const salaryIsValid = (value) => {
+    const text = String(value ?? '').trim();
+    if (!text) return true;
+    const amount = Number(text);
+    return Number.isInteger(amount) && amount >= 0;
+};
+
+const isValidFutureOrToday = (value) => {
+    const dateTime = toApiDateTime(value);
+    if (!dateTime) return false;
+    return dateTime.slice(0, 10) >= localDateString();
+};
+
+/**
+ * Пофайловая проверка полного заполнения формы по тем же правилам,
+ * что применяет `payloadFromForm`. Дополнительных требований не добавляет.
+ * Возвращает объект { [имяПоля]: текстОшибки }.
+ */
+export function validateRequestForm(form, { requireCompanyName = false } = {}) {
+    const source = form || {};
+    const errors = {};
+
+    const companyName = optionalText(source.companyName);
+    const tasks = String(source.tasks ?? '').trim();
+    const qualificationRequirements = String(source.qualificationRequirements ?? '').trim();
+    const workConditions = String(source.workConditions ?? '').trim();
+    const countText = String(source.studentCount ?? '').trim();
+    const studentCount = countText ? Number(countText) : null;
+    const specialityIds = [...new Set(idsFrom(source.specialityIds))];
+    const cityIds = [...new Set(idsFrom(source.cityIds))];
+    const publishedFromInput = toApiDateTime(source.publishedFrom);
+    const publishedFrom = source.publishMode === 'scheduled' ? publishedFromInput : null;
+    const publishedTo = toApiDateTime(source.publishedTo, { endOfDay: true });
+    const today = localDateString();
+
+    if (source.publishedFrom && !publishedFromInput) {
+        errors.publishedFrom = 'Проверьте дату начала публикации';
+    }
+    if (source.publishedTo && !publishedTo) {
+        errors.publishedTo = 'Проверьте дату окончания публикации';
+    }
+    if (source.publishMode === 'scheduled' && !publishedFrom && !errors.publishedFrom) {
+        errors.publishedFrom = 'Укажите дату начала публикации';
+    }
+    if (!errors.publishedFrom && publishedFrom && publishedFrom.slice(0, 10) < today) {
+        errors.publishedFrom = 'Дата начала публикации не может быть в прошлом';
+    }
+    if (!errors.publishedTo && publishedTo && publishedTo.slice(0, 10) < today) {
+        errors.publishedTo = 'Дата окончания публикации не может быть в прошлом';
+    }
+    if (publishedFrom && publishedTo && publishedFrom > publishedTo && !errors.publishedTo) {
+        errors.publishedTo = 'Начало публикации позже её конца';
+    }
+
+    const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
+    if (paid && !salaryIsValid(source.salary)) {
+        errors.salary = 'Зарплата — целое число от 0';
+    }
+
+    if (requireCompanyName && !companyName) {
+        errors.companyName = 'Укажите название компании';
+    }
+    if (!tasks) errors.tasks = 'Заполните задачи';
+    if (!qualificationRequirements) errors.qualificationRequirements = 'Заполните требования к квалификации';
+    if (!workConditions) errors.workConditions = 'Опишите условия работы';
+    if (!Number.isInteger(studentCount) || studentCount < 1) {
+        errors.studentCount = 'Укажите число студентов от 1';
+    }
+    if (!specialityIds.length) errors.specialityIds = 'Выберите хотя бы одну специальность';
+    if (!cityIds.length) errors.cityIds = 'Выберите хотя бы один город';
+
+    return errors;
+}
+
+/**
+ * Заполненность формы для индикатора: считает только реальные обязательные поля,
+ * включая условную дату начала запланированной публикации.
+ */
+export function requestFormCompletion(form, { requireCompanyName = false } = {}) {
+    const source = form || {};
+    const checks = [];
+
+    if (requireCompanyName) checks.push(Boolean(optionalText(source.companyName)));
+    checks.push(Boolean(String(source.tasks ?? '').trim()));
+    checks.push(Boolean(String(source.qualificationRequirements ?? '').trim()));
+    checks.push(Boolean(String(source.workConditions ?? '').trim()));
+    const countText = String(source.studentCount ?? '').trim();
+    const studentCount = countText ? Number(countText) : null;
+    checks.push(Number.isInteger(studentCount) && studentCount >= 1);
+    checks.push(idsFrom(source.specialityIds).length > 0);
+    checks.push(idsFrom(source.cityIds).length > 0);
+    if (source.publishMode === 'scheduled') {
+        checks.push(isValidFutureOrToday(source.publishedFrom));
+    }
+
+    const total = checks.length;
+    const completed = checks.filter(Boolean).length;
+    return {
+        completed,
+        total,
+        percent: total > 0 ? Math.round((completed / total) * 100) : 0,
+    };
+}
+
 export function emptyRequestForm() {
     return {
         companyName: '',

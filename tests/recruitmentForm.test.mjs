@@ -5,8 +5,19 @@ import {
     emptyRequestForm,
     formFromRequest,
     payloadFromForm,
+    requestFormCompletion,
+    validateRequestForm,
 } from '../src/entities/recruitment-request/model/recruitmentForm.js';
 import { userFacingError } from '../src/shared/lib/userFacingError.js';
+
+const futureDate = (days) => {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
 
 const fullForm = () => ({
     ...emptyRequestForm(),
@@ -174,5 +185,69 @@ test('18. текст ошибок формы и валидации API не те
     assert.equal(
         userFacingError(unreadableError, 'Не удалось сохранить черновик'),
         'Не удалось сохранить черновик',
+    );
+});
+
+const validFullForm = () => ({
+    ...fullForm(),
+    publishedFrom: futureDate(5),
+    publishedTo: futureDate(20),
+});
+
+test('19. пофайловая валидация проверяет только обязательные поля', () => {
+    const errors = validateRequestForm({ ...emptyRequestForm(), studentCount: '' });
+
+    assert.equal(errors.tasks, 'Заполните задачи');
+    assert.equal(errors.qualificationRequirements, 'Заполните требования к квалификации');
+    assert.equal(errors.workConditions, 'Опишите условия работы');
+    assert.equal(errors.studentCount, 'Укажите число студентов от 1');
+    assert.equal(errors.specialityIds, 'Выберите хотя бы одну специальность');
+    assert.equal(errors.cityIds, 'Выберите хотя бы один город');
+    assert.equal(errors.companyName, undefined);
+    assert.equal(errors.salary, undefined);
+    assert.equal(errors.publishedFrom, undefined);
+    assert.deepEqual(validateRequestForm(validFullForm()), {});
+});
+
+test('20. условные правила оплаты и дат сохраняются в валидации', () => {
+    const invalidSalary = { ...validFullForm(), paid: true, salary: '-1' };
+    assert.equal(validateRequestForm(invalidSalary).salary, 'Зарплата — целое число от 0');
+    assert.equal(validateRequestForm({ ...invalidSalary, paid: false }).salary, undefined);
+
+    const scheduled = {
+        ...validFullForm(),
+        publishMode: 'scheduled',
+        publishedFrom: '',
+        publishedTo: '',
+    };
+    assert.equal(validateRequestForm(scheduled).publishedFrom, 'Укажите дату начала публикации');
+
+    const reversed = {
+        ...validFullForm(),
+        publishMode: 'scheduled',
+        publishedFrom: futureDate(20),
+        publishedTo: futureDate(5),
+    };
+    assert.equal(validateRequestForm(reversed).publishedTo, 'Начало публикации позже её конца');
+});
+
+test('21. индикатор заполненности учитывает только обязательные поля', () => {
+    const blank = { ...emptyRequestForm(), studentCount: '' };
+    assert.deepEqual(requestFormCompletion(blank), { completed: 0, total: 6, percent: 0 });
+
+    const partial = { ...blank, tasks: 'Задача', specialityIds: [1] };
+    assert.deepEqual(requestFormCompletion(partial), { completed: 2, total: 6, percent: 33 });
+
+    const scheduled = {
+        ...blank,
+        publishMode: 'scheduled',
+        publishedFrom: futureDate(2),
+    };
+    assert.deepEqual(requestFormCompletion(scheduled), { completed: 1, total: 7, percent: 14 });
+
+    assert.deepEqual(requestFormCompletion(validFullForm()), { completed: 6, total: 6, percent: 100 });
+    assert.deepEqual(
+        requestFormCompletion(validFullForm(), { requireCompanyName: true }),
+        { completed: 7, total: 7, percent: 100 },
     );
 });

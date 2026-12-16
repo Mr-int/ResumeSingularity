@@ -12,6 +12,7 @@ const DateTimePicker = ({
     onChange,
     minDate = '',
     disabled = false,
+    invalid = false,
     placeholder = 'Выберите дату',
 }) => {
     const today = localDateString(new Date());
@@ -31,6 +32,7 @@ const DateTimePicker = ({
                 placeholder={placeholder}
                 ariaLabel={placeholder}
                 disabled={disabled}
+                invalid={invalid}
                 onChange={onChange}
             />
         </div>

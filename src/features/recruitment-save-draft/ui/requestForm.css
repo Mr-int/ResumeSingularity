@@ -172,6 +172,26 @@
     cursor: default;
 }
 
+.requestForm input[aria-invalid='true'],
+.requestForm textarea[aria-invalid='true'],
+.requestForm select[aria-invalid='true'],
+.requestForm .requestForm__dateTime .birthDatePicker__trigger[aria-invalid='true'] {
+    border-color: #ff8380;
+}
+
+.requestForm__chips[aria-invalid='true'] {
+    outline: 1px solid #ff8380;
+    outline-offset: 2px;
+    border-radius: 12px;
+}
+
+.requestForm__fieldError {
+    display: block;
+    color: #ff8380;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
 .requestForm__selectWrap {
     position: relative;
 }
@@ -335,6 +355,10 @@
     line-height: 1.35;
 }
 
+.requestForm__dateGroup .requestForm__fieldError {
+    margin-top: 6px;
+}
+
 .requestForm__dateLabel {
     display: block;
     margin-bottom: 8px;
@@ -425,6 +449,41 @@
     color: var(--requestForm-muted);
     font-size: 12px;
     line-height: 1.45;
+}
+
+.requestForm__completion {
+    margin-top: 16px;
+}
+
+.requestForm__completionHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    line-height: 1.35;
+    letter-spacing: 0.24px;
+}
+
+.requestForm__completionValue {
+    color: #fff;
+}
+
+.requestForm__completionTrack {
+    height: 4px;
+    border-radius: 8px;
+    background: var(--requestForm-blue);
+    overflow: hidden;
+}
+
+.requestForm__completionBar {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--requestForm-accent);
+    transition: width 0.2s ease;
 }
 
 .requestForm__actions {

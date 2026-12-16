@@ -6,7 +6,7 @@ import { BackArrowIcon } from '../../../widgets/recruitment-board/index.js';
 import { getStoredRole } from '../../../entities/session/index.js';
 import { getRecruiterMe } from '../../../entities/recruiter/index.js';
 import { getAllSkills, getAllSpecialities } from '../../../entities/student/index.js';
-import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities } from '../../../entities/recruitment-request/index.js';
+import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, validateRequestForm } from '../../../entities/recruitment-request/index.js';
 import { draftPayloadFromForm, emptyRequestForm, payloadFromForm } from '../../../entities/recruitment-request/index.js';
 import { clearRequestDraft, NEW_REQUEST_DRAFT_KEY, readRequestDraft, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
@@ -37,12 +37,14 @@ const CreateRecruitmentRequestPage = () => {
     const [draftNotice, setDraftNotice] = useState(
         initialDraft?.form ? 'Черновик восстановлен' : '',
     );
+    const [validationErrors, setValidationErrors] = useState({});
 
     const autosaveTimerRef = useRef(null);
     const autosaveStoppedRef = useRef(false);
     const firstAutosaveRef = useRef(true);
     const inFlightRef = useRef(null);
     const persistDraftRef = useRef(null);
+    const scrollToErrorRef = useRef(false);
 
     useEffect(() => {
         if (!isRecruiter) return undefined;
@@ -141,8 +143,65 @@ const CreateRecruitmentRequestPage = () => {
         };
     }, [form, isRecruiter]);
 
+    useEffect(() => {
+        if (!isRecruiter) return undefined;
+        if (!scrollToErrorRef.current) return undefined;
+        scrollToErrorRef.current = false;
+        const target = document.querySelector('.requestForm [aria-invalid="true"]');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return undefined;
+    }, [validationErrors, isRecruiter]);
+
     if (!isRecruiter) {
         return <Navigate to="/recruitment-requests" replace />;
+    }
+
+    function handleFormChange(nextForm) {
+        setValidationErrors((current) => {
+            const keys = Object.keys(current);
+            if (keys.length === 0) return current;
+            const next = { ...current };
+            let changed = false;
+            keys.forEach((key) => {
+                if (nextForm[key] !== form[key]) {
+                    delete next[key];
+                    changed = true;
+                }
+            });
+            if (nextForm.publishMode !== form.publishMode) {
+                if ('publishedFrom' in next) {
+                    delete next.publishedFrom;
+                    changed = true;
+                }
+                if ('publishedTo' in next) {
+                    delete next.publishedTo;
+                    changed = true;
+                }
+            } else {
+                if (
+                    nextForm.publishedFrom !== form.publishedFrom
+                    && next.publishedTo === 'Начало публикации позже её конца'
+                ) {
+                    delete next.publishedTo;
+                    changed = true;
+                }
+                if (
+                    nextForm.publishedTo !== form.publishedTo
+                    && next.publishedFrom === 'Начало публикации позже её конца'
+                ) {
+                    delete next.publishedFrom;
+                    changed = true;
+                }
+            }
+            if (nextForm.paid !== form.paid || nextForm.salary !== form.salary) {
+                if ('salary' in next) {
+                    delete next.salary;
+                    changed = true;
+                }
+            }
+            return changed ? next : current;
+        });
+        setForm(nextForm);
     }
 
     async function waitForAutosave() {
@@ -157,6 +216,14 @@ const CreateRecruitmentRequestPage = () => {
 
     async function handleCreate(event) {
         event.preventDefault();
+        const nextErrors = validateRequestForm(form);
+        setValidationErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0) {
+            scrollToErrorRef.current = true;
+            setError('');
+            setNotice('');
+            return;
+        }
         autosaveStoppedRef.current = true;
         if (autosaveTimerRef.current) {
             window.clearTimeout(autosaveTimerRef.current);
@@ -240,16 +307,17 @@ const CreateRecruitmentRequestPage = () => {
                     <p className="requestsPage__note" role="status">Загрузка справочников…</p>
                 ) : null}
 
-                <form onSubmit={handleCreate}>
+                <form onSubmit={handleCreate} noValidate>
                     <RecruitmentRequestForm
                         form={form}
-                        onChange={setForm}
+                        onChange={handleFormChange}
                         specialities={specialities}
                         cities={cities}
                         skills={skills}
                         disabled={saving}
                         companyReadOnly
                         companyHint={companyHint}
+                        errors={validationErrors}
                         error={error}
                         notice={draftNotice || notice}
                         actions={(

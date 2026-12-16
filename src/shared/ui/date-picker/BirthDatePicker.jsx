@@ -57,6 +57,7 @@ const BirthDatePicker = ({
     maxDate: maxDateProp = '',
     ariaLabel = 'Календарь',
     disabled = false,
+    invalid = false,
 }) => {
     const today = useMemo(() => startOfDay(new Date()), []);
     const minBound = parseISO(minDateProp);
@@ -313,6 +314,7 @@ const BirthDatePicker = ({
                 disabled={disabled}
                 aria-haspopup="dialog"
                 aria-expanded={open}
+                aria-invalid={invalid || undefined}
                 onClick={() => {
                     if (open) {
                         close();
