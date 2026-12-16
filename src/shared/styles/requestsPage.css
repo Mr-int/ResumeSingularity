@@ -375,11 +375,6 @@
     color: var(--requests-orange);
 }
 
-.requestsPage__status--archived {
-    background: rgba(179, 181, 183, 0.12);
-    color: var(--requests-muted);
-}
-
 .requestsPage__status--pending {
     background: rgba(255, 178, 83, 0.15);
     color: var(--requests-orange);

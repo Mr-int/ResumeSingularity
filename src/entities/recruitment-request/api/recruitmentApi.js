@@ -16,7 +16,7 @@ const normalizePage = (data, page, size) => ({
     totalPages: Number.isFinite(data?.totalPages) ? data.totalPages : 0,
 });
 
-const ALLOWED_STATUSES = ['DRAFT', 'OPEN', 'CLOSED', 'ARCHIVED'];
+const ALLOWED_STATUSES = ['DRAFT', 'OPEN', 'CLOSED'];
 
 export const filterRecruitmentRequests = async (
     { status, page = 0, size = 20, signal } = {},

@@ -141,7 +141,7 @@ async function handleOfflineRequest(input, init = {}) {
             if (method === 'GET') return json(data.responses.filter((row) => row.requestId === id));
             if (method === 'POST') { const response = { id: `demo-response-${Date.now()}`, requestId: id, studentId: user.id, status: 'PENDING' }; data.responses.push(response); writeState(data); return json(response, 201); }
         }
-        if (action === 'publish' || action === 'close' || action === 'archive') { item.status = action === 'publish' ? 'OPEN' : action === 'close' ? 'CLOSED' : 'ARCHIVED'; writeState(data); return json(item); }
+        if (action === 'publish' || action === 'close') { item.status = action === 'publish' ? 'OPEN' : 'CLOSED'; writeState(data); return json(item); }
         if (method === 'PUT') { item = Object.assign(item, payload); writeState(data); return json(item); }
         return json(item);
     }

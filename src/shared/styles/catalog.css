@@ -367,7 +367,6 @@
 }
 
 .catalog__status--CLOSED,
-.catalog__status--ARCHIVED,
 .catalog__status--REJECTED {
     background: rgba(248, 113, 113, 0.12);
     border-color: rgba(248, 113, 113, 0.3);

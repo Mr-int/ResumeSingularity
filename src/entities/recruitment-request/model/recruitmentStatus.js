@@ -2,7 +2,6 @@ export const REQUEST_STATUS = {
     DRAFT: 'Черновик',
     OPEN: 'Открыта',
     CLOSED: 'Закрыта',
-    ARCHIVED: 'В архиве',
 };
 
 export const RESPONSE_STATUS = {

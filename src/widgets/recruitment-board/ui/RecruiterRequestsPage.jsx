@@ -9,7 +9,7 @@ import ResponsesList from './ResponsesList.jsx';
 import { PlusIcon } from './icons.jsx';
 import { parseDate, isRequestExpired, requestTitle, responseDateValue, sortResponseDate } from '../../../entities/recruitment-request/index.js';
 import { getAllSpecialities } from '../../../entities/student/index.js';
-import { archiveRecruitmentRequest, closeRecruitmentRequest, filterRecruitmentRequests, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
+import { closeRecruitmentRequest, filterRecruitmentRequests, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
 import '../../../shared/styles/requestsPage.css';
 
@@ -22,7 +22,6 @@ const REQUEST_FILTERS = [
     { id: 'OPEN', label: 'Открытые' },
     { id: 'CLOSED', label: 'Закрытые' },
     { id: 'DRAFT', label: 'Черновики' },
-    { id: 'ARCHIVED', label: 'Архив' },
 ];
 
 const RESPONSE_FILTERS = [
@@ -32,26 +31,43 @@ const RESPONSE_FILTERS = [
     { id: 'REJECTED', label: 'Отклонены' },
 ];
 
-async function loadAllRequests() {
+async function loadRequestsByStatus(status) {
     const rows = [];
     let page = 0;
     let totalPages = 1;
 
     do {
-        const result = await filterRecruitmentRequests({ page, size: PAGE_SIZE });
+        const params = { page, size: PAGE_SIZE };
+        if (status) params.status = status;
+        const result = await filterRecruitmentRequests(params);
         rows.push(...(result.data || []));
         totalPages = Math.max(1, Number(result.totalPages) || 1);
         page += 1;
     } while (page < totalPages && page < MAX_PAGES);
 
+    return rows;
+}
+
+async function loadAllRequests() {
+    // Общий фильтр может не возвращать черновики, поэтому догружаем их отдельно.
+    const [allRows, draftRows] = await Promise.all([
+        loadRequestsByStatus(''),
+        loadRequestsByStatus('DRAFT'),
+    ]);
     const seen = new Set();
-    return rows.filter((row) => {
-        if (row?.id == null || row.id === '') return false;
-        const key = String(row.id);
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
+    return [...allRows, ...draftRows]
+        .map((row) => ({
+            ...row,
+            status: String(row?.status || '').toUpperCase(),
+        }))
+        .filter((row) => {
+            if (row?.id == null || row.id === '') return false;
+            if (row.status === 'ARCHIVED') return false;
+            const key = String(row.id);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
 }
 
 async function mapWithConcurrency(items, limit, worker) {
@@ -91,7 +107,6 @@ const RecruiterRequestsPage = () => {
     const [notice, setNotice] = useState('');
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
-    const [archivingId, setArchivingId] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const load = useCallback(async () => {
@@ -267,7 +282,7 @@ const RecruiterRequestsPage = () => {
 
     const filteredRequests = useMemo(() => {
         const rows = statusFilter
-            ? requests.filter((request) => request.status === statusFilter)
+            ? requests.filter((request) => String(request?.status || '').toUpperCase() === statusFilter)
             : [...requests];
 
         const requestTime = (request) => {
@@ -349,31 +364,6 @@ const RecruiterRequestsPage = () => {
     const handleClearResponseRequest = () => {
         setResponseRequestFilter('');
     };
-
-    async function handleArchive(request) {
-        if (!request?.id) return;
-        if (request.status !== 'OPEN' && request.status !== 'CLOSED') return;
-
-        const confirmed = window.confirm(
-            'Удалить заявку нельзя. Переместить её в архив?',
-        );
-        if (!confirmed) return;
-
-        setArchivingId(String(request.id));
-        setNotice('');
-        setError('');
-        try {
-            await archiveRecruitmentRequest(request.id);
-            setRequests((current) => current.map((row) => (
-                String(row.id) === String(request.id) ? { ...row, status: 'ARCHIVED' } : row
-            )));
-            setNotice('Заявка отправлена в архив');
-        } catch (archiveError) {
-            setError(archiveError?.message || 'Не удалось отправить заявку в архив');
-        } finally {
-            setArchivingId(null);
-        }
-    }
 
     async function handleDecision(response, accept) {
         if (!response || response.id == null || response.requestId == null) return;
@@ -462,8 +452,6 @@ const RecruiterRequestsPage = () => {
                                         responsesCount={responseCounts[String(request.id)] || 0}
                                         responsesState={responseStates[String(request.id)]}
                                         onOpenResponses={handleOpenResponses}
-                                        onArchive={handleArchive}
-                                        archiving={archivingId === String(request.id)}
                                     />
                                 ))}
                             </div>

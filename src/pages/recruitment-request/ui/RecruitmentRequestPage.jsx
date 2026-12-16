@@ -10,13 +10,13 @@ import { closeRecruitmentRequest, getRecruitmentRequest, listCatalogCities, list
 import { publishRecruitmentRequest, saveRecruitmentRequest } from '../../../features/recruitment-publish/index.js';
 import { sendRecruitmentResponse } from '../../../features/recruitment-respond/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
-import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, REQUEST_STATUS, RESPONSE_STATUS, WEEKLY_LOAD, draftPayloadFromForm, formFromRequest, formatWhen, labelOf, namesById, payloadFromForm } from '../../../entities/recruitment-request/index.js';
+import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, RESPONSE_STATUS, WEEKLY_LOAD, draftPayloadFromForm, formFromRequest, formatWhen, labelOf, namesById, payloadFromForm } from '../../../entities/recruitment-request/index.js';
 import { belongsToCard as belongsToUser } from '../../../shared/lib/debug109/release109Logic.js';
 import { errorTypeOf, logDebug109 } from '../../../shared/lib/debug109/debug109.js';
 import { resolveOwnResponse } from '../../../shared/lib/debug109/release109Logic.js';
 import { clearRequestDraft, readRequestDraft, requestDraftKey, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
-import { avatarTone, formatResponseDate, isRequestExpired, isRequestNotStarted, responseDateValue, responseStatusMeta, studentInitials, studentName } from '../../../entities/recruitment-request/index.js';
+import { avatarTone, formatResponseDate, isRequestExpired, isRequestNotStarted, requestStatusMeta, responseDateValue, responseStatusMeta, studentInitials, studentName } from '../../../entities/recruitment-request/index.js';
 import '../../../shared/styles/catalog.css';
 import '../../../shared/styles/requestsPage.css';
 
@@ -183,13 +183,15 @@ const RecruitmentRequestPage = () => {
     // Неизвестный владелец или неизвестная карточка не дают права управления.
     const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
     const requestStatus = String(request?.status || '').toUpperCase();
-    const draft = requestStatus === 'DRAFT';
-    const archived = requestStatus === 'ARCHIVED';
+    // Старые записи со снятым статусом архива доступны только для чтения.
+    const legacyArchived = requestStatus === 'ARCHIVED';
+    const effectiveStatus = legacyArchived ? 'CLOSED' : requestStatus;
+    const draft = effectiveStatus === 'DRAFT';
     const expired = isRequestExpired(request);
     const notStarted = isRequestNotStarted(request);
-    const open = requestStatus === 'OPEN' && !expired && !notStarted;
-    const canReviewResponses = canManage && !draft && !archived;
-    const editMode = canManage && !archived && (draft || editing);
+    const open = effectiveStatus === 'OPEN' && !expired && !notStarted;
+    const canReviewResponses = canManage && !draft && !legacyArchived;
+    const editMode = canManage && !legacyArchived && (draft || editing);
     const acceptedResponses = responses.filter((response) => String(response?.status || '').toUpperCase() === 'ACCEPTED').length;
     const needed = Number(request?.studentCount) || 0;
 
@@ -239,7 +241,7 @@ const RecruitmentRequestPage = () => {
     const ownResponseKnown = ownResponseState.state !== 'unknown';
 
     useEffect(() => {
-        if (!canManage || archived || !form) return undefined;
+        if (!canManage || legacyArchived || !form) return undefined;
         if (skipNextAutosaveRef.current) {
             skipNextAutosaveRef.current = false;
             return undefined;
@@ -282,7 +284,7 @@ const RecruitmentRequestPage = () => {
                 autosaveTimerRef.current = null;
             }
         };
-    }, [form, canManage, archived, draft, id]);
+    }, [form, canManage, legacyArchived, draft, id]);
 
     async function waitForAutosave() {
         if (inFlightRef.current) {
@@ -576,7 +578,7 @@ const RecruitmentRequestPage = () => {
                         <div className="catalog__detailLeft">
                         <header className="catalog__head catalog__detailHead">
                             <div className="catalog__headText">
-                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, expired ? 'CLOSED' : request.status)}</p>
+                                <p className="catalog__eyebrow">{requestStatusMeta(expired ? 'CLOSED' : effectiveStatus).label}</p>
                                 <h1 className="catalog__title">{request.companyName || request.requestTitle || request.title || 'Заявка'}</h1>
                                 <p className="catalog__lead">
                                     {labelOf(ENGAGEMENT, request.engagement)} · {namesById(request.cityIds, cities)} · {labelOf(COOPERATION_FORMAT, request.cooperationFormat)} · {request.paid === true && request.salary != null ? `${request.salary} ₽/мес` : 'Без оплаты'}
@@ -601,7 +603,7 @@ const RecruitmentRequestPage = () => {
                             </div>
                         </section>
 
-                        {canManage && !archived ? (
+                        {canManage && !legacyArchived ? (
                             <div className="catalog__actions catalog__detailActions">
                                 {!draft ? <button type="button" className="catalog__btn catalog__btn--detailEditAction" disabled={saving} onClick={() => setEditing(true)}>Редактировать</button> : null}
                                 {draft ? <button type="button" className="catalog__btn" disabled={saving} onClick={handlePublish}>Опубликовать</button> : null}

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { ArchiveIcon, LocationIcon, PencilIcon, ResponsesIcon, UsersIcon } from './icons.jsx';
+import { LocationIcon, PencilIcon, ResponsesIcon, UsersIcon } from './icons.jsx';
 import { deadlineText, requestCity, requestKind, requestStatusMeta, requestTitle, studentsText } from '../../../entities/recruitment-request/index.js';
 
 const RequestCard = ({
@@ -9,12 +9,9 @@ const RequestCard = ({
     responsesCount = 0,
     responsesState,
     onOpenResponses,
-    onArchive,
-    archiving = false,
 }) => {
     const navigate = useNavigate();
     const status = requestStatusMeta(request?.status);
-    const canArchive = request?.status === 'OPEN' || request?.status === 'CLOSED';
     const title = requestTitle(request, specialities);
     const responsesKnown = responsesState === 'ok';
     const responsesFailed = responsesState === 'error';
@@ -102,17 +99,6 @@ const RequestCard = ({
                     >
                         <PencilIcon />
                     </Link>
-                    {canArchive ? (
-                        <button
-                            type="button"
-                            className="requestsPage__mini"
-                            aria-label="Отправить заявку в архив"
-                            disabled={archiving}
-                            onClick={() => onArchive?.(request)}
-                        >
-                            <ArchiveIcon />
-                        </button>
-                    ) : null}
                 </div>
             </div>
         </article>

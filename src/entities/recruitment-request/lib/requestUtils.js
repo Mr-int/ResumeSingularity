@@ -7,7 +7,6 @@ export const REQUEST_STATUS_META = {
     DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'draft' },
     OPEN: { label: REQUEST_STATUS.OPEN, tone: 'open' },
     CLOSED: { label: REQUEST_STATUS.CLOSED, tone: 'closed' },
-    ARCHIVED: { label: REQUEST_STATUS.ARCHIVED, tone: 'archived' },
 };
 
 export const RESPONSE_STATUS_META = {
@@ -16,12 +15,15 @@ export const RESPONSE_STATUS_META = {
     REJECTED: { label: RESPONSE_STATUS.REJECTED, tone: 'rejected' },
 };
 
-export const requestStatusMeta = (status) => (
-    REQUEST_STATUS_META[status] || {
-        label: labelOf(REQUEST_STATUS, status, 'Не указан'),
+export const requestStatusMeta = (status) => {
+    const normalized = String(status || '').toUpperCase();
+    // Старые записи со снятым статусом архива показываем как закрытые.
+    if (normalized === 'ARCHIVED') return REQUEST_STATUS_META.CLOSED;
+    return REQUEST_STATUS_META[normalized] || {
+        label: labelOf(REQUEST_STATUS, normalized, 'Не указан'),
         tone: 'closed',
-    }
-);
+    };
+};
 
 export const responseStatusMeta = (status) => (
     RESPONSE_STATUS_META[status] || {
