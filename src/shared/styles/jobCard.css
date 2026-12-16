@@ -1,0 +1,171 @@
+/* Карточка открытого предложения для студента. */
+.job-card {
+    width: 100%;
+    max-width: 1200px;
+    min-height: 284px;
+    padding: 40px 32px;
+    border-radius: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    background:
+        linear-gradient(0deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+        linear-gradient(0deg, #2e3032, #2e3032);
+    color: #fff;
+    font-family: 'StratosSemiLight', 'Inter', Arial, sans-serif;
+    box-sizing: border-box;
+}
+
+.job-card__title {
+    margin: 0;
+    width: 100%;
+    min-height: 34px;
+    color: #fff;
+    font-family: 'StratosSemiLight', 'Inter', Arial, sans-serif;
+    font-size: 28px;
+    line-height: 120%;
+    font-weight: 400;
+    letter-spacing: 0;
+    display: flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+
+.job-card__info {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.job-card__meta {
+    margin: 0;
+    width: 100%;
+    min-height: 18px;
+    font-family: 'StratosSemiLight', 'Inter', Arial, sans-serif;
+    font-size: 20px;
+    line-height: 90%;
+    font-weight: 400;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+}
+
+.job-card__meta--primary {
+    color: #fff;
+}
+
+.job-card__meta--secondary {
+    color: #b3b5b7;
+}
+
+.job-card__actions {
+    width: 100%;
+    max-width: 415px;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.job-card .btn {
+    width: 200px;
+    height: 46px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: 'Sansation', 'Inter', Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 120%;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.job-card .btn:hover {
+    opacity: 0.9;
+}
+
+.job-card .btn--primary {
+    background-color: #fff;
+    color: #2f2f2f;
+}
+
+.job-card .btn--secondary {
+    background-color: #41464b;
+    color: #fff;
+}
+
+.job-card .btn--secondary:hover {
+    background-color: #4c5258;
+}
+
+.job-card .btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.job-card .btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+.requestsPage__offers {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 40px;
+}
+
+@media (max-width: 1050px) {
+    .job-card {
+        padding: 32px 26px;
+    }
+}
+
+@media (max-width: 700px) {
+    .job-card {
+        min-height: 0;
+        padding: 24px 20px;
+        border-radius: 20px;
+        gap: 20px;
+    }
+
+    .job-card__title {
+        min-height: 0;
+        font-size: 22px;
+    }
+
+    .job-card__info {
+        gap: 16px;
+    }
+
+    .job-card__meta {
+        min-height: 0;
+        font-size: 16px;
+        line-height: 1.2;
+    }
+
+    .job-card__actions {
+        max-width: none;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .job-card .btn {
+        width: auto;
+        min-width: 160px;
+        padding: 0 24px;
+        flex: 1 1 160px;
+    }
+
+    .requestsPage__offers {
+        margin-top: 24px;
+        gap: 10px;
+    }
+}

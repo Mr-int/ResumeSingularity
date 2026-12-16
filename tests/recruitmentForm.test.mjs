@@ -5,8 +5,8 @@ import {
     emptyRequestForm,
     formFromRequest,
     payloadFromForm,
-} from '../src/utils/recruitmentForm.js';
-import { userFacingError } from '../src/utils/userFacingError.js';
+} from '../src/entities/recruitment-request/model/recruitmentForm.js';
+import { userFacingError } from '../src/shared/lib/userFacingError.js';
 
 const fullForm = () => ({
     ...emptyRequestForm(),

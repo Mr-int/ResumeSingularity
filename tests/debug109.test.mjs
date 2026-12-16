@@ -10,7 +10,7 @@ import {
     logDebug109,
     presenceOf,
     shapeOf,
-} from '../src/utils/debug109.js';
+} from '../src/shared/lib/debug109/debug109.js';
 import {
     belongsToCard,
     isAuthCheckPending,
@@ -18,7 +18,7 @@ import {
     mergeAuthPatch,
     resolveOwnResponse,
     shouldRedirectUnverified,
-} from '../src/utils/release109Logic.js';
+} from '../src/shared/lib/debug109/release109Logic.js';
 
 const createStorage = (enabled) => {
     const values = new Map();
