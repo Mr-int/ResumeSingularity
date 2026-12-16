@@ -7,6 +7,7 @@ import {
     payloadFromForm,
     requestFormCompletion,
     validateRequestForm,
+    validateRequestFormFields,
 } from '../src/entities/recruitment-request/model/recruitmentForm.js';
 import { userFacingError } from '../src/shared/lib/userFacingError.js';
 
@@ -250,4 +251,24 @@ test('21. индикатор заполненности учитывает то�
         requestFormCompletion(validFullForm(), { requireCompanyName: true }),
         { completed: 7, total: 7, percent: 100 },
     );
+});
+
+test('22. перепроверка после изменения возвращает только исправленные поля', () => {
+    const form = { ...emptyRequestForm(), studentCount: '' };
+    const initial = validateRequestForm(form);
+    assert.ok(initial.tasks);
+    assert.ok(initial.specialityIds);
+
+    // Пробелы не исправляют обязательное текстовое поле.
+    const stillBlank = validateRequestFormFields(['tasks'], { ...form, tasks: '   ' });
+    assert.equal(stillBlank.tasks, 'Заполните задачи');
+
+    const fixed = validateRequestFormFields(
+        Object.keys(initial),
+        { ...form, tasks: 'Собрать лендинг', specialityIds: [1] },
+    );
+    assert.equal(fixed.tasks, undefined);
+    assert.equal(fixed.specialityIds, undefined);
+    assert.equal(fixed.cityIds, 'Выберите хотя бы один город');
+    assert.equal(fixed.qualificationRequirements, 'Заполните требования к квалификации');
 });

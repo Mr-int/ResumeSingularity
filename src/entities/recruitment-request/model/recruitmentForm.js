@@ -80,64 +80,120 @@ const isValidFutureOrToday = (value) => {
     return dateTime.slice(0, 10) >= localDateString();
 };
 
+const FORM_ERROR_KEYS = [
+    'publishedFrom',
+    'publishedTo',
+    'salary',
+    'companyName',
+    'tasks',
+    'qualificationRequirements',
+    'workConditions',
+    'studentCount',
+    'specialityIds',
+    'cityIds',
+];
+
+const requestFormFacts = (form) => {
+    const source = form || {};
+    const countText = String(source.studentCount ?? '').trim();
+    const publishedFromInput = toApiDateTime(source.publishedFrom);
+    const publishedTo = toApiDateTime(source.publishedTo, { endOfDay: true });
+    return {
+        source,
+        companyName: optionalText(source.companyName),
+        tasks: String(source.tasks ?? '').trim(),
+        qualificationRequirements: String(source.qualificationRequirements ?? '').trim(),
+        workConditions: String(source.workConditions ?? '').trim(),
+        studentCount: countText ? Number(countText) : null,
+        specialityIds: [...new Set(idsFrom(source.specialityIds))],
+        cityIds: [...new Set(idsFrom(source.cityIds))],
+        publishedFromInput,
+        publishedFrom: source.publishMode === 'scheduled' ? publishedFromInput : null,
+        publishedTo,
+        today: localDateString(),
+        paid: source.paid === true || source.paid === 'yes' || source.paid === 'true',
+    };
+};
+
+const requestFormFieldError = (name, facts, { requireCompanyName = false } = {}) => {
+    switch (name) {
+        case 'publishedFrom':
+            if (facts.source.publishedFrom && !facts.publishedFromInput) {
+                return 'Проверьте дату начала публикации';
+            }
+            if (facts.source.publishMode === 'scheduled' && !facts.publishedFrom) {
+                return 'Укажите дату начала публикации';
+            }
+            if (facts.publishedFrom && facts.publishedFrom.slice(0, 10) < facts.today) {
+                return 'Дата начала публикации не может быть в прошлом';
+            }
+            return '';
+        case 'publishedTo':
+            if (facts.source.publishedTo && !facts.publishedTo) {
+                return 'Проверьте дату окончания публикации';
+            }
+            if (facts.publishedTo && facts.publishedTo.slice(0, 10) < facts.today) {
+                return 'Дата окончания публикации не может быть в прошлом';
+            }
+            if (facts.publishedFrom && facts.publishedTo && facts.publishedFrom > facts.publishedTo) {
+                return 'Начало публикации позже её конца';
+            }
+            return '';
+        case 'salary':
+            return facts.paid && !salaryIsValid(facts.source.salary)
+                ? 'Зарплата — целое число от 0'
+                : '';
+        case 'companyName':
+            return requireCompanyName && !facts.companyName
+                ? 'Укажите название компании'
+                : '';
+        case 'tasks':
+            return facts.tasks ? '' : 'Заполните задачи';
+        case 'qualificationRequirements':
+            return facts.qualificationRequirements ? '' : 'Заполните требования к квалификации';
+        case 'workConditions':
+            return facts.workConditions ? '' : 'Опишите условия работы';
+        case 'studentCount':
+            return !Number.isInteger(facts.studentCount) || facts.studentCount < 1
+                ? 'Укажите число студентов от 1'
+                : '';
+        case 'specialityIds':
+            return facts.specialityIds.length ? '' : 'Выберите хотя бы одну специальность';
+        case 'cityIds':
+            return facts.cityIds.length ? '' : 'Выберите хотя бы один город';
+        default:
+            return '';
+    }
+};
+
 /**
  * Пофайловая проверка полного заполнения формы по тем же правилам,
  * что применяет `payloadFromForm`. Дополнительных требований не добавляет.
  * Возвращает объект { [имяПоля]: текстОшибки }.
  */
-export function validateRequestForm(form, { requireCompanyName = false } = {}) {
-    const source = form || {};
+export function validateRequestForm(form, options = {}) {
+    const facts = requestFormFacts(form);
     const errors = {};
+    FORM_ERROR_KEYS.forEach((name) => {
+        const message = requestFormFieldError(name, facts, options);
+        if (message) errors[name] = message;
+    });
+    return errors;
+}
 
-    const companyName = optionalText(source.companyName);
-    const tasks = String(source.tasks ?? '').trim();
-    const qualificationRequirements = String(source.qualificationRequirements ?? '').trim();
-    const workConditions = String(source.workConditions ?? '').trim();
-    const countText = String(source.studentCount ?? '').trim();
-    const studentCount = countText ? Number(countText) : null;
-    const specialityIds = [...new Set(idsFrom(source.specialityIds))];
-    const cityIds = [...new Set(idsFrom(source.cityIds))];
-    const publishedFromInput = toApiDateTime(source.publishedFrom);
-    const publishedFrom = source.publishMode === 'scheduled' ? publishedFromInput : null;
-    const publishedTo = toApiDateTime(source.publishedTo, { endOfDay: true });
-    const today = localDateString();
-
-    if (source.publishedFrom && !publishedFromInput) {
-        errors.publishedFrom = 'Проверьте дату начала публикации';
-    }
-    if (source.publishedTo && !publishedTo) {
-        errors.publishedTo = 'Проверьте дату окончания публикации';
-    }
-    if (source.publishMode === 'scheduled' && !publishedFrom && !errors.publishedFrom) {
-        errors.publishedFrom = 'Укажите дату начала публикации';
-    }
-    if (!errors.publishedFrom && publishedFrom && publishedFrom.slice(0, 10) < today) {
-        errors.publishedFrom = 'Дата начала публикации не может быть в прошлом';
-    }
-    if (!errors.publishedTo && publishedTo && publishedTo.slice(0, 10) < today) {
-        errors.publishedTo = 'Дата окончания публикации не может быть в прошлом';
-    }
-    if (publishedFrom && publishedTo && publishedFrom > publishedTo && !errors.publishedTo) {
-        errors.publishedTo = 'Начало публикации позже её конца';
-    }
-
-    const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
-    if (paid && !salaryIsValid(source.salary)) {
-        errors.salary = 'Зарплата — целое число от 0';
-    }
-
-    if (requireCompanyName && !companyName) {
-        errors.companyName = 'Укажите название компании';
-    }
-    if (!tasks) errors.tasks = 'Заполните задачи';
-    if (!qualificationRequirements) errors.qualificationRequirements = 'Заполните требования к квалификации';
-    if (!workConditions) errors.workConditions = 'Опишите условия работы';
-    if (!Number.isInteger(studentCount) || studentCount < 1) {
-        errors.studentCount = 'Укажите число студентов от 1';
-    }
-    if (!specialityIds.length) errors.specialityIds = 'Выберите хотя бы одну специальность';
-    if (!cityIds.length) errors.cityIds = 'Выберите хотя бы один город';
-
+/**
+ * Проверка только перечисленных полей (например, уже показанных ошибок
+ * после изменения формы). Новые ошибки здесь не появляются.
+ */
+export function validateRequestFormFields(names, form, options = {}) {
+    if (!Array.isArray(names) || names.length === 0) return {};
+    const facts = requestFormFacts(form);
+    const errors = {};
+    names.forEach((name) => {
+        if (!FORM_ERROR_KEYS.includes(name)) return;
+        const message = requestFormFieldError(name, facts, options);
+        if (message) errors[name] = message;
+    });
     return errors;
 }
 

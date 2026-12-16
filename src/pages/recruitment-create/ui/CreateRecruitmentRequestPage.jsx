@@ -6,7 +6,7 @@ import { BackArrowIcon } from '../../../widgets/recruitment-board/index.js';
 import { getStoredRole } from '../../../entities/session/index.js';
 import { getRecruiterMe } from '../../../entities/recruiter/index.js';
 import { getAllSkills, getAllSpecialities } from '../../../entities/student/index.js';
-import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, validateRequestForm } from '../../../entities/recruitment-request/index.js';
+import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
 import { draftPayloadFromForm, emptyRequestForm, payloadFromForm } from '../../../entities/recruitment-request/index.js';
 import { clearRequestDraft, NEW_REQUEST_DRAFT_KEY, readRequestDraft, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
@@ -160,45 +160,19 @@ const CreateRecruitmentRequestPage = () => {
         setValidationErrors((current) => {
             const keys = Object.keys(current);
             if (keys.length === 0) return current;
-            const next = { ...current };
+            // Перепроверяем только уже показанные ошибки: новые до повторной отправки не появляются.
+            const fresh = validateRequestFormFields(keys, nextForm);
+            const next = {};
             let changed = false;
             keys.forEach((key) => {
-                if (nextForm[key] !== form[key]) {
-                    delete next[key];
+                const message = fresh[key];
+                if (!message) {
                     changed = true;
+                    return;
                 }
+                next[key] = message;
+                if (message !== current[key]) changed = true;
             });
-            if (nextForm.publishMode !== form.publishMode) {
-                if ('publishedFrom' in next) {
-                    delete next.publishedFrom;
-                    changed = true;
-                }
-                if ('publishedTo' in next) {
-                    delete next.publishedTo;
-                    changed = true;
-                }
-            } else {
-                if (
-                    nextForm.publishedFrom !== form.publishedFrom
-                    && next.publishedTo === 'Начало публикации позже её конца'
-                ) {
-                    delete next.publishedTo;
-                    changed = true;
-                }
-                if (
-                    nextForm.publishedTo !== form.publishedTo
-                    && next.publishedFrom === 'Начало публикации позже её конца'
-                ) {
-                    delete next.publishedFrom;
-                    changed = true;
-                }
-            }
-            if (nextForm.paid !== form.paid || nextForm.salary !== form.salary) {
-                if ('salary' in next) {
-                    delete next.salary;
-                    changed = true;
-                }
-            }
             return changed ? next : current;
         });
         setForm(nextForm);

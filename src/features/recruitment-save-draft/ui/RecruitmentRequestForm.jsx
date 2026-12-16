@@ -12,6 +12,19 @@ function toggleId(ids, id) {
     return [...next, value];
 }
 
+function studentCountNumber(value) {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    const amount = Number(text);
+    return Number.isInteger(amount) ? amount : null;
+}
+
+function stepStudentCount(value, delta) {
+    const current = studentCountNumber(value);
+    if (!Number.isInteger(current) || current < 1) return '1';
+    return String(Math.max(1, current + delta));
+}
+
 const RecruitmentRequestForm = ({
     form,
     onChange,
@@ -39,6 +52,8 @@ const RecruitmentRequestForm = ({
     const paid = form.paid === true;
     const requiredSuffix = allowIncomplete ? '' : ' *';
     const completion = requestFormCompletion(form, { requireCompanyName });
+    const countValue = studentCountNumber(form.studentCount);
+    const canDecrementCount = Number.isInteger(countValue) && countValue > 1;
 
     const fieldError = (name) => (errors[name] ? (
         <span className="requestForm__fieldError" id={fieldErrorId(name)} role="alert">
@@ -154,17 +169,37 @@ const RecruitmentRequestForm = ({
                                 <label className="requestForm__label" htmlFor={fieldId('count')}>
                                     Сколько студентов нужно{requiredSuffix}
                                 </label>
-                                <input
-                                    id={fieldId('count')}
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    disabled={disabled}
-                                    value={form.studentCount}
-                                    aria-invalid={errors.studentCount ? 'true' : undefined}
-                                    aria-describedby={errors.studentCount ? fieldErrorId('studentCount') : undefined}
-                                    onChange={(event) => set({ studentCount: event.target.value })}
-                                />
+                                <div className="requestForm__countControl">
+                                    <button
+                                        type="button"
+                                        className="requestForm__countButton"
+                                        aria-label="Уменьшить количество студентов"
+                                        disabled={disabled || !canDecrementCount}
+                                        onClick={() => set({ studentCount: stepStudentCount(form.studentCount, -1) })}
+                                    >
+                                        −
+                                    </button>
+                                    <input
+                                        id={fieldId('count')}
+                                        type="number"
+                                        min="1"
+                                        step="1"
+                                        disabled={disabled}
+                                        value={form.studentCount ?? ''}
+                                        aria-invalid={errors.studentCount ? 'true' : undefined}
+                                        aria-describedby={errors.studentCount ? fieldErrorId('studentCount') : undefined}
+                                        onChange={(event) => set({ studentCount: event.target.value })}
+                                    />
+                                    <button
+                                        type="button"
+                                        className="requestForm__countButton"
+                                        aria-label="Увеличить количество студентов"
+                                        disabled={disabled}
+                                        onClick={() => set({ studentCount: stepStudentCount(form.studentCount, 1) })}
+                                    >
+                                        +
+                                    </button>
+                                </div>
                                 {fieldError('studentCount')}
                             </div>
 
@@ -358,6 +393,7 @@ const RecruitmentRequestForm = ({
                                 placeholder="Выберите дату начала"
                                 disabled={disabled}
                                 invalid={Boolean(errors.publishedFrom)}
+                                describedBy={errors.publishedFrom ? fieldErrorId('publishedFrom') : ''}
                                 onChange={(value) => set({ publishedFrom: value })}
                             />
                             {fieldError('publishedFrom')}
@@ -372,6 +408,7 @@ const RecruitmentRequestForm = ({
                             value={form.publishedTo}
                             disabled={disabled}
                             invalid={Boolean(errors.publishedTo)}
+                            describedBy={errors.publishedTo ? fieldErrorId('publishedTo') : ''}
                             minDate={form.publishMode === 'scheduled' ? form.publishedFrom?.slice(0, 10) || '' : ''}
                             placeholder="Выберите последний день"
                             onChange={(value) => set({ publishedTo: value })}

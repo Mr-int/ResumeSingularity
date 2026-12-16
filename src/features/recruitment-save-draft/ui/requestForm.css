@@ -128,6 +128,48 @@
     padding: 0 24px;
 }
 
+.requestForm__countControl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.requestForm__countControl input {
+    flex: 0 0 96px;
+    width: 96px;
+    text-align: center;
+}
+
+.requestForm__countButton {
+    flex: 0 0 41px;
+    width: 41px;
+    height: 41px;
+    padding: 0;
+    border: 1px solid var(--requestForm-stroke);
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 0.16s, background 0.16s;
+}
+
+.requestForm__countButton:hover:not(:disabled) {
+    background: #262626;
+}
+
+.requestForm__countButton:focus-visible {
+    border-color: var(--requestForm-accent);
+    outline: none;
+}
+
+.requestForm__countButton:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
 .requestForm textarea {
     min-height: 77px;
     padding: 12px 24px;
@@ -367,40 +409,6 @@
     letter-spacing: 0.24px;
 }
 
-.requestForm__dateWrap {
-    position: relative;
-}
-
-.requestForm__dateWrap input {
-    height: 44px;
-    padding: 0 44px 0 14px;
-    border: 1px solid #41464b;
-    border-radius: 12px;
-    background: #1a1b1d;
-    color: #fff;
-    color-scheme: dark;
-}
-
-.requestForm__dateWrap input:focus {
-    border-color: var(--requestForm-accent);
-}
-
-.requestForm__dateWrap input::-webkit-calendar-picker-indicator {
-    opacity: 0;
-    width: 22px;
-    height: 22px;
-    cursor: pointer;
-}
-
-.requestForm__dateWrap svg {
-    position: absolute;
-    right: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    opacity: 0.6;
-}
-
 .requestForm__dateTime {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -419,17 +427,6 @@
     background: #1a1b1d;
     color: #fff;
     font: inherit;
-}
-
-.requestForm__calendar {
-    position: absolute;
-    right: 23px;
-    top: 50%;
-    width: 14px;
-    height: 14px;
-    transform: translateY(-50%);
-    pointer-events: none;
-    opacity: 0.65;
 }
 
 .requestForm__info {

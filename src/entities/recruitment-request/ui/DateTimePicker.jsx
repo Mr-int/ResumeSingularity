@@ -13,6 +13,7 @@ const DateTimePicker = ({
     minDate = '',
     disabled = false,
     invalid = false,
+    describedBy = '',
     placeholder = 'Выберите дату',
 }) => {
     const today = localDateString(new Date());
@@ -24,7 +25,7 @@ const DateTimePicker = ({
     return (
         <div className="requestForm__dateTime">
             <BirthDatePicker
-                id={`${id}-date`}
+                id={id}
                 value={date}
                 minDate={minSelectableDate}
                 maxDate={maxDate}
@@ -33,6 +34,7 @@ const DateTimePicker = ({
                 ariaLabel={placeholder}
                 disabled={disabled}
                 invalid={invalid}
+                describedBy={describedBy}
                 onChange={onChange}
             />
         </div>
