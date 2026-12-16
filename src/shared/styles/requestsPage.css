@@ -492,11 +492,11 @@ button.requestsPage__responsesLink:hover {
 }
 
 .requestsPage__dropdownTrigger {
-    width: 46px;
-    height: 46px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     border: none;
-    border-radius: 12px;
+    border-radius: 7px;
     background-color: #41464b;
     cursor: pointer;
     display: inline-flex;
@@ -508,12 +508,12 @@ button.requestsPage__responsesLink:hover {
 .requestsPage__dropdownDots {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
 }
 
 .requestsPage__dropdownDots span {
-    width: 4px;
-    height: 4px;
+    width: 2px;
+    height: 2px;
     border-radius: 50%;
     background-color: #b3b5b7;
     transition: background-color 0.2s ease;
