@@ -10,7 +10,7 @@ import { closeRecruitmentRequest, getRecruitmentRequest, listCatalogCities, list
 import { publishRecruitmentRequest, saveRecruitmentRequest } from '../../../features/recruitment-publish/index.js';
 import { sendRecruitmentResponse } from '../../../features/recruitment-respond/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
-import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, RESPONSE_STATUS, WEEKLY_LOAD, draftPayloadFromForm, formFromRequest, formatWhen, labelOf, namesById, payloadFromForm } from '../../../entities/recruitment-request/index.js';
+import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, RESPONSE_STATUS, WEEKLY_LOAD, draftPayloadFromForm, formFromRequest, formatWhen, labelOf, namesById, payloadFromForm, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
 import { belongsToCard as belongsToUser } from '../../../shared/lib/debug109/release109Logic.js';
 import { errorTypeOf, logDebug109 } from '../../../shared/lib/debug109/debug109.js';
 import { resolveOwnResponse } from '../../../shared/lib/debug109/release109Logic.js';
@@ -49,6 +49,7 @@ const RecruitmentRequestPage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [validationErrors, setValidationErrors] = useState({});
     const [saving, setSaving] = useState(false);
     const [busyResponseId, setBusyResponseId] = useState(null);
     const [responseActionError, setResponseActionError] = useState('');
@@ -59,12 +60,14 @@ const RecruitmentRequestPage = () => {
     const autosaveStoppedRef = useRef(false);
     const inFlightRef = useRef(null);
     const skipNextAutosaveRef = useRef(false);
+    const scrollToErrorRef = useRef(false);
 
     const load = useCallback(async () => {
         const token = generation.current + 1;
         generation.current = token;
         setLoading(true);
         setError('');
+        setValidationErrors({});
         setResponsesLoaded(false);
 
         // Заявка — обязательный запрос, остальные данные не должны ломать страницу.
@@ -198,6 +201,14 @@ const RecruitmentRequestPage = () => {
     useEffect(() => {
         if (editMode) window.scrollTo({ top: 0, behavior: 'smooth' });
     }, [editMode]);
+
+    useEffect(() => {
+        if (!scrollToErrorRef.current) return undefined;
+        scrollToErrorRef.current = false;
+        const target = document.querySelector('.requestForm [aria-invalid="true"]');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return undefined;
+    }, [validationErrors]);
 
     useEffect(() => {
         if (!canManage || !expired || expiredCloseAttemptedRef.current.has(String(id))) return undefined;
@@ -351,6 +362,7 @@ const RecruitmentRequestPage = () => {
         setSaving(true);
         setNotice('');
         setError('');
+        setValidationErrors({});
         try {
             await waitForAutosave();
             const sourceForm = form;
@@ -371,8 +383,39 @@ const RecruitmentRequestPage = () => {
         }
     }
 
+    function handleFormChange(nextForm) {
+        setValidationErrors((current) => {
+            const keys = Object.keys(current);
+            if (keys.length === 0) return current;
+            const fresh = validateRequestFormFields(keys, nextForm);
+            const next = {};
+            let changed = false;
+            keys.forEach((key) => {
+                const message = fresh[key];
+                if (!message) {
+                    changed = true;
+                    return;
+                }
+                next[key] = message;
+                if (message !== current[key]) changed = true;
+            });
+            return changed ? next : current;
+        });
+        setForm(nextForm);
+    }
+
     async function handlePublish() {
         if (!canManage || !draft) return;
+        if (editMode) {
+            const nextErrors = validateRequestForm(form);
+            setValidationErrors(nextErrors);
+            if (Object.keys(nextErrors).length > 0) {
+                scrollToErrorRef.current = true;
+                setNotice('');
+                setError('');
+                return;
+            }
+        }
         stopAutosave();
         setSaving(true);
         setNotice('');
@@ -527,29 +570,33 @@ const RecruitmentRequestPage = () => {
                         <form onSubmit={handleSave} noValidate={draft}>
                             <RecruitmentRequestForm
                                 form={form}
-                                onChange={setForm}
+                                onChange={handleFormChange}
                                 specialities={specialities}
                                 cities={cities}
                                 skills={skills}
                                 disabled={saving}
                                 allowIncomplete={draft}
                                 companyReadOnly={isRecruiter}
+                                errors={draft ? validationErrors : undefined}
                                 error={error}
                                 notice={notice}
-                                actions={(
+                                actions={draft ? (
+                                    <>
+                                        <button type="button" className="requestForm__primaryAction" disabled={saving} onClick={handlePublish}>
+                                            {saving ? 'Сохранение…' : 'Создать заявку'}
+                                        </button>
+                                        <button type="button" className="requestForm__draftAction" disabled={saving} onClick={handleSave}>
+                                            В черновик
+                                        </button>
+                                    </>
+                                ) : (
                                     <>
                                         <button type="submit" className="requestForm__primaryAction" disabled={saving}>
-                                            {saving ? 'Сохранение…' : draft ? 'Сохранить черновик' : 'Сохранить'}
+                                            {saving ? 'Сохранение…' : 'Сохранить'}
                                         </button>
-                                        {draft ? (
-                                            <button type="button" className="requestForm__draftAction" disabled={saving} onClick={handlePublish}>
-                                                Сохранить и опубликовать
-                                            </button>
-                                        ) : (
-                                            <button type="button" className="requestForm__draftAction" disabled={saving} onClick={() => setEditing(false)}>
-                                                Отмена
-                                            </button>
-                                        )}
+                                        <button type="button" className="requestForm__draftAction" disabled={saving} onClick={() => setEditing(false)}>
+                                            Отмена
+                                        </button>
                                     </>
                                 )}
                             />

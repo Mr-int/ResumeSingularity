@@ -138,6 +138,14 @@
     flex: 0 0 96px;
     width: 96px;
     text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.requestForm__countControl input::-webkit-outer-spin-button,
+.requestForm__countControl input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 .requestForm__countButton {
