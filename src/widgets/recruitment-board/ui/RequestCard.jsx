@@ -9,6 +9,7 @@ const RequestCardMenu = ({ request, requestUrl, onCloseRequest, onDeleteRequest,
     const rootRef = useRef(null);
     const normalizedStatus = String(request?.status || '').toUpperCase();
     const canClose = normalizedStatus === 'OPEN';
+    const canEdit = normalizedStatus !== 'CLOSED';
     const deleteLabel = normalizedStatus === 'DRAFT' ? 'Удалить черновик' : 'Удалить заявку';
 
     useEffect(() => {
@@ -72,16 +73,18 @@ const RequestCardMenu = ({ request, requestUrl, onCloseRequest, onDeleteRequest,
                 role="menu"
                 aria-hidden={!open}
             >
-                <li className="requestsPage__dropdownItem" role="none">
-                    <button
-                        type="button"
-                        className="requestsPage__dropdownButton"
-                        role="menuitem"
-                        onClick={handleEdit}
-                    >
-                        Редактировать
-                    </button>
-                </li>
+                {canEdit ? (
+                    <li className="requestsPage__dropdownItem" role="none">
+                        <button
+                            type="button"
+                            className="requestsPage__dropdownButton"
+                            role="menuitem"
+                            onClick={handleEdit}
+                        >
+                            Редактировать
+                        </button>
+                    </li>
+                ) : null}
                 {canClose ? (
                     <li className="requestsPage__dropdownItem" role="none">
                         <button

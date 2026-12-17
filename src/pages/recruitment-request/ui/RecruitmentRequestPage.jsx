@@ -194,7 +194,8 @@ const RecruitmentRequestPage = () => {
     const notStarted = isRequestNotStarted(request);
     const open = effectiveStatus === 'OPEN' && !expired && !notStarted;
     const canReviewResponses = canManage && !draft && !legacyArchived;
-    const editMode = canManage && !legacyArchived && (draft || editing);
+    const canEditRequest = canManage && !legacyArchived && effectiveStatus !== 'CLOSED';
+    const editMode = canEditRequest && (draft || editing);
     const acceptedResponses = responses.filter((response) => String(response?.status || '').toUpperCase() === 'ACCEPTED').length;
     const needed = Number(request?.studentCount) || 0;
 
@@ -229,10 +230,15 @@ const RecruitmentRequestPage = () => {
     }, [canManage, expired, id]);
 
     useEffect(() => {
-        if (!location.state?.editRequest || !request || !canManage) return;
+        if (!location.state?.editRequest || !request) return;
+        if (!canEditRequest) {
+            // Закрытую заявку редактировать нельзя — сбрасываем запрос на редактирование.
+            navigate(location.pathname, { replace: true, state: null });
+            return;
+        }
         setEditing(true);
         navigate(location.pathname, { replace: true, state: null });
-    }, [canManage, location.pathname, location.state, navigate, request]);
+    }, [canEditRequest, location.pathname, location.state, navigate, request]);
 
     useEffect(() => {
         const message = location.state?.notice;
@@ -652,7 +658,7 @@ const RecruitmentRequestPage = () => {
 
                         {canManage && !legacyArchived ? (
                             <div className="catalog__actions catalog__detailActions">
-                                {!draft ? <button type="button" className="catalog__btn catalog__btn--detailEditAction" disabled={saving} onClick={() => setEditing(true)}>Редактировать</button> : null}
+                                {!draft && canEditRequest ? <button type="button" className="catalog__btn catalog__btn--detailEditAction" disabled={saving} onClick={() => setEditing(true)}>Редактировать</button> : null}
                                 {draft ? <button type="button" className="catalog__btn" disabled={saving} onClick={handlePublish}>Опубликовать</button> : null}
                                 {open ? <button type="button" className="catalog__btn catalog__btn--detailCloseAction" disabled={saving} onClick={handleClose}>Закрыть предложение</button> : null}
                             </div>
