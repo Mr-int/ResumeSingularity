@@ -6,7 +6,7 @@ import { BackArrowIcon } from '../../../widgets/recruitment-board/index.js';
 import { getStoredRole } from '../../../entities/session/index.js';
 import { getRecruiterMe } from '../../../entities/recruiter/index.js';
 import { getAllSkills, getAllSpecialities } from '../../../entities/student/index.js';
-import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
+import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, publishRecruitmentDraft, updateRecruitmentRequest, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
 import { draftPayloadFromForm, emptyRequestForm, payloadFromForm } from '../../../entities/recruitment-request/index.js';
 import { clearRequestDraft, NEW_REQUEST_DRAFT_KEY, readRequestDraft, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
@@ -39,6 +39,7 @@ const CreateRecruitmentRequestPage = () => {
     );
     const [validationErrors, setValidationErrors] = useState({});
 
+    const savedDraftIdRef = useRef(initialDraft?.serverDraftId ?? null);
     const autosaveTimerRef = useRef(null);
     const autosaveStoppedRef = useRef(false);
     const firstAutosaveRef = useRef(true);
@@ -97,7 +98,7 @@ const CreateRecruitmentRequestPage = () => {
      * отдельно по кнопке «В черновик».
      */
     async function persistDraft(sourceForm) {
-        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, null);
+        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, savedDraftIdRef.current);
         setDraftNotice('Черновик сохранён локально');
         return { local: true };
     }
@@ -113,7 +114,7 @@ const CreateRecruitmentRequestPage = () => {
         if (autosaveStoppedRef.current) return undefined;
 
         // Форма уже восстановлена из localStorage — обновляем снимок на каждом изменении.
-        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, form, null);
+        writeRequestDraft(NEW_REQUEST_DRAFT_KEY, form, savedDraftIdRef.current);
         setDraftNotice('');
 
         if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
@@ -210,10 +211,16 @@ const CreateRecruitmentRequestPage = () => {
         try {
             await waitForAutosave();
             const sourceForm = form;
-            writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, null);
+            writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, savedDraftIdRef.current);
 
             const payload = payloadFromForm(sourceForm);
-            await createRecruitmentRequest(payload);
+            if (savedDraftIdRef.current) {
+                // Пользователь уже сохранил эту форму как черновик — доводим её до публикации.
+                await updateRecruitmentRequest(savedDraftIdRef.current, payload);
+                await publishRecruitmentDraft(savedDraftIdRef.current);
+            } else {
+                await createRecruitmentRequest(payload);
+            }
 
             clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
             navigate('/recruitment-requests', { state: { notice: 'Заявка создана' } });
@@ -236,23 +243,21 @@ const CreateRecruitmentRequestPage = () => {
         setNotice('');
         setDraftNotice('');
         setSaving(true);
-        let target = null;
         try {
             await waitForAutosave();
             const payload = draftPayloadFromForm(form);
-            const savedDraft = await createRecruitmentDraft(payload);
-            clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
-
-            const draftId = savedDraft?.id;
-            target = draftId == null || draftId === ''
-                ? {
-                    path: '/recruitment-requests',
-                    options: { state: { notice: 'Черновик сохранён' } },
-                }
-                : {
-                    path: `/recruitment-requests/${encodeURIComponent(String(draftId))}`,
-                    options: { replace: true, state: { notice: 'Черновик сохранён' } },
-                };
+            let draftId = savedDraftIdRef.current;
+            if (draftId) {
+                await updateRecruitmentRequest(draftId, payload);
+            } else {
+                const savedDraft = await createRecruitmentDraft(payload);
+                draftId = savedDraft?.id == null || savedDraft.id === '' ? null : String(savedDraft.id);
+                savedDraftIdRef.current = draftId;
+            }
+            // Остаёмся в форме создания: подписи кнопок и сценарий заполнения не меняются.
+            writeRequestDraft(NEW_REQUEST_DRAFT_KEY, form, draftId);
+            setNotice('Черновик сохранён');
+            autosaveStoppedRef.current = false;
         } catch (draftError) {
             // Локальная копия остаётся, чтобы данные не пропали при сетевой ошибке.
             autosaveStoppedRef.current = false;
@@ -261,7 +266,6 @@ const CreateRecruitmentRequestPage = () => {
         } finally {
             setSaving(false);
         }
-        if (target) navigate(target.path, target.options);
     }
 
     return (
