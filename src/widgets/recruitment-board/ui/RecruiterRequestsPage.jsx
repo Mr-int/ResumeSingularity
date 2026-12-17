@@ -9,7 +9,7 @@ import ResponsesList from './ResponsesList.jsx';
 import { PlusIcon } from './icons.jsx';
 import { parseDate, isRequestExpired, requestTitle, responseDateValue, sortResponseDate } from '../../../entities/recruitment-request/index.js';
 import { getAllSpecialities } from '../../../entities/student/index.js';
-import { closeRecruitmentRequest, filterRecruitmentRequests, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
+import { closeRecruitmentRequest, deleteRecruitmentRequest, filterRecruitmentRequests, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
 import '../../../shared/styles/requestsPage.css';
 
@@ -62,7 +62,7 @@ async function loadAllRequests() {
         }))
         .filter((row) => {
             if (row?.id == null || row.id === '') return false;
-            if (row.status === 'ARCHIVED') return false;
+            if (row.status === 'ARCHIVED' || row.status === 'DELETED') return false;
             const key = String(row.id);
             if (seen.has(key)) return false;
             seen.add(key);
@@ -108,6 +108,7 @@ const RecruiterRequestsPage = () => {
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
     const [closingId, setClosingId] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const load = useCallback(async () => {
@@ -384,6 +385,36 @@ const RecruiterRequestsPage = () => {
         }
     }
 
+    async function handleDeleteRequest(request) {
+        if (!request?.id || deletingId != null) return;
+        const isDraft = String(request.status || '').toUpperCase() === 'DRAFT';
+        const confirmed = window.confirm(
+            isDraft ? 'Удалить черновик? Это действие нельзя отменить.' : 'Удалить заявку? Это действие нельзя отменить.',
+        );
+        if (!confirmed) return;
+
+        const requestId = String(request.id);
+        setDeletingId(requestId);
+        setNotice('');
+        setError('');
+        try {
+            await deleteRecruitmentRequest(request.id);
+            setRequests((current) => current.filter((row) => String(row.id) !== requestId));
+            setResponses((current) => current.filter((row) => String(row.requestId) !== requestId));
+            setResponseStates((current) => {
+                const next = { ...current };
+                delete next[requestId];
+                return next;
+            });
+            setResponseRequestFilter((current) => (current === requestId ? '' : current));
+            setNotice(isDraft ? 'Черновик удалён' : 'Заявка удалена');
+        } catch (deleteError) {
+            setError(deleteError?.message || (isDraft ? 'Не удалось удалить черновик' : 'Не удалось удалить заявку'));
+        } finally {
+            setDeletingId(null);
+        }
+    }
+
     async function handleDecision(response, accept) {
         if (!response || response.id == null || response.requestId == null) return;
         if (response.status !== 'PENDING' || response.request?.status !== 'OPEN') return;
@@ -472,7 +503,9 @@ const RecruiterRequestsPage = () => {
                                         responsesState={responseStates[String(request.id)]}
                                         onOpenResponses={handleOpenResponses}
                                         onCloseRequest={handleCloseRequest}
+                                        onDeleteRequest={handleDeleteRequest}
                                         closing={closingId === String(request.id)}
+                                        deleting={deletingId === String(request.id)}
                                     />
                                 ))}
                             </div>

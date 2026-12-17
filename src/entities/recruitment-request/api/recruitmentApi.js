@@ -83,6 +83,14 @@ export const archiveRecruitmentRequest = (id) =>
         debugStage: 'request.archive',
     });
 
+/** POST /recruitment-requests/{id}/delete — мягкое удаление (статус DELETED). */
+export const deleteRecruitmentRequest = (id) =>
+    apiClientJson(`recruitment-requests/${pathId(id)}/delete`, {
+        method: 'POST',
+        debugScenario: 'request.manage',
+        debugStage: 'request.delete',
+    });
+
 export const listRecruitmentResponses = async (id, options = {}) => {
     const data = await apiClientJson(`recruitment-requests/${pathId(id)}/responses`, {
         method: 'GET',

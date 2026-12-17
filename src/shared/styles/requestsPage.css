@@ -531,21 +531,21 @@ button.requestsPage__responsesLink:hover {
 
 .requestsPage__dropdownMenu {
     position: absolute;
-    top: calc(100% + 16px);
+    top: calc(100% + 8px);
     right: 0;
     z-index: 30;
-    width: 300px;
+    width: 190px;
     margin: 0;
     padding: 0;
     list-style: none;
     background-color: #1a1b1d;
     border: 1px solid #41464b;
-    border-radius: 20px;
+    border-radius: 12px;
     overflow: hidden;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     opacity: 0;
     visibility: hidden;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
     pointer-events: none;
     transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
     text-align: left;
@@ -568,20 +568,24 @@ button.requestsPage__responsesLink:hover {
 
 .requestsPage__dropdownButton {
     width: 100%;
-    height: 60px;
-    padding: 0 36px;
+    height: 40px;
+    padding: 0 14px;
     border: none;
     background: transparent;
     display: flex;
     align-items: center;
     font: inherit;
-    font-size: 20px;
-    line-height: 120%;
-    letter-spacing: 0;
+    font-size: 13px;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
     color: #ffffff;
     text-align: left;
     cursor: pointer;
     transition: background-color 0.2s ease;
+}
+
+.requestsPage__dropdownButton--danger {
+    color: #ff8380;
 }
 
 .requestsPage__dropdownButton:hover {
@@ -590,6 +594,10 @@ button.requestsPage__responsesLink:hover {
 
 .requestsPage__dropdownButton:active {
     background-color: rgba(255, 255, 255, 0.1);
+}
+
+.requestsPage__dropdownButton--danger:hover {
+    background-color: rgba(255, 131, 128, 0.1);
 }
 
 .requestsPage__dropdownButton:disabled {

@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { LocationIcon, ResponsesIcon, UsersIcon } from './icons.jsx';
 import { deadlineText, requestCity, requestKind, requestStatusMeta, requestTitle, studentsText } from '../../../entities/recruitment-request/index.js';
 
-const RequestCardMenu = ({ request, requestUrl, onCloseRequest, closing = false }) => {
+const RequestCardMenu = ({ request, requestUrl, onCloseRequest, onDeleteRequest, closing = false, deleting = false }) => {
     const navigate = useNavigate();
     const [open, setOpen] = useState(false);
     const rootRef = useRef(null);
     const normalizedStatus = String(request?.status || '').toUpperCase();
     const canClose = normalizedStatus === 'OPEN';
+    const deleteLabel = normalizedStatus === 'DRAFT' ? 'Удалить черновик' : 'Удалить заявку';
 
     useEffect(() => {
         if (!open) return undefined;
@@ -36,6 +37,11 @@ const RequestCardMenu = ({ request, requestUrl, onCloseRequest, closing = false 
     const handleClose = () => {
         setOpen(false);
         onCloseRequest?.(request);
+    };
+
+    const handleDelete = () => {
+        setOpen(false);
+        onDeleteRequest?.(request);
     };
 
     return (
@@ -89,6 +95,17 @@ const RequestCardMenu = ({ request, requestUrl, onCloseRequest, closing = false 
                         </button>
                     </li>
                 ) : null}
+                <li className="requestsPage__dropdownItem" role="none">
+                    <button
+                        type="button"
+                        className="requestsPage__dropdownButton requestsPage__dropdownButton--danger"
+                        role="menuitem"
+                        disabled={deleting}
+                        onClick={handleDelete}
+                    >
+                        {deleting ? 'Удаление…' : deleteLabel}
+                    </button>
+                </li>
             </ul>
         </div>
     );
@@ -102,7 +119,9 @@ const RequestCard = ({
     responsesState,
     onOpenResponses,
     onCloseRequest,
+    onDeleteRequest,
     closing = false,
+    deleting = false,
 }) => {
     const navigate = useNavigate();
     const status = requestStatusMeta(request?.status);
@@ -188,7 +207,9 @@ const RequestCard = ({
                         request={request}
                         requestUrl={requestUrl}
                         onCloseRequest={onCloseRequest}
+                        onDeleteRequest={onDeleteRequest}
                         closing={closing}
+                        deleting={deleting}
                     />
                 </div>
             </div>
