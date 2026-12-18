@@ -6,19 +6,21 @@ import { getStoredRole } from '../../../entities/session/index.js';
 import { getRecruiterMe } from '../../../entities/recruiter/index.js';
 import { getStudentMe } from '../../../entities/student/index.js';
 import { getAllSkills, getAllSpecialities } from '../../../entities/student/index.js';
-import { closeRecruitmentRequest, getRecruitmentRequest, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
+import RecruitmentRequestDetail from './RecruitmentRequestDetail.jsx';
+import { closeRecruitmentRequest, deleteRecruitmentRequest, getRecruitmentRequest, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
 import { publishRecruitmentRequest, saveRecruitmentRequest } from '../../../features/recruitment-publish/index.js';
 import { sendRecruitmentResponse } from '../../../features/recruitment-respond/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
-import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, RESPONSE_STATUS, WEEKLY_LOAD, draftPayloadFromForm, formFromRequest, formatWhen, labelOf, namesById, payloadFromForm, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
+import { draftPayloadFromForm, formFromRequest, payloadFromForm, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
 import { belongsToCard as belongsToUser } from '../../../shared/lib/debug109/release109Logic.js';
 import { errorTypeOf, logDebug109 } from '../../../shared/lib/debug109/debug109.js';
 import { resolveOwnResponse } from '../../../shared/lib/debug109/release109Logic.js';
 import { clearRequestDraft, readRequestDraft, requestDraftKey, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
-import { avatarTone, formatResponseDate, isRequestExpired, isRequestNotStarted, requestStatusMeta, responseDateValue, responseStatusMeta, studentInitials, studentName } from '../../../entities/recruitment-request/index.js';
+import { isRequestExpired, isRequestNotStarted } from '../../../entities/recruitment-request/index.js';
 import '../../../shared/styles/catalog.css';
 import '../../../shared/styles/requestsPage.css';
+import '../../../shared/styles/recruitmentRequestDetail.css';
 
 const AUTOSAVE_DELAY_MS = 1200;
 
@@ -51,6 +53,7 @@ const RecruitmentRequestPage = () => {
     const [notice, setNotice] = useState('');
     const [validationErrors, setValidationErrors] = useState({});
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [busyResponseId, setBusyResponseId] = useState(null);
     const [responseActionError, setResponseActionError] = useState('');
     const [editing, setEditing] = useState(false);
@@ -489,6 +492,42 @@ const RecruitmentRequestPage = () => {
         }
     }
 
+    async function handleDelete() {
+        if (!request?.id || deleting) return;
+        const isDraft = String(request.status || '').toUpperCase() === 'DRAFT';
+        const confirmed = window.confirm(
+            isDraft ? 'Удалить черновик? Это действие нельзя отменить.' : 'Удалить заявку? Это действие нельзя отменить.',
+        );
+        if (!confirmed) return;
+
+        stopAutosave();
+        setDeleting(true);
+        setNotice('');
+        setError('');
+        try {
+            await deleteRecruitmentRequest(id);
+            clearRequestDraft(requestDraftKey(id));
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.delete.result',
+                ok: true,
+                ids: { requestId: id },
+            }));
+            navigate('/recruitment-requests', { replace: true });
+        } catch (err) {
+            setError(userFacingError(err, isDraft ? 'Не удалось удалить черновик' : 'Не удалось удалить заявку'));
+            logDebug109(() => ({
+                scenario: 'request.manage',
+                stage: 'request.delete.result',
+                ok: false,
+                errorType: errorTypeOf(err),
+                ids: { requestId: id },
+            }));
+        } finally {
+            setDeleting(false);
+        }
+    }
+
     async function handleRespond() {
         if (!isStudent || !ownResponseKnown || ownResponse || !cardId || !open) return;
         setSaving(true);
@@ -627,177 +666,39 @@ const RecruitmentRequestPage = () => {
                 {loading ? <p className="catalog__note" role="status">Загрузка заявки…</p> : null}
 
                 {request ? (
-                    <article className="catalog__article catalog__article--detail">
-                        <div className="catalog__detailLeft">
-                        <header className="catalog__head catalog__detailHead">
-                            <div className="catalog__headText">
-                                <p className="catalog__eyebrow">{requestStatusMeta(expired ? 'CLOSED' : effectiveStatus).label}</p>
-                                <h1 className="catalog__title">{request.companyName || request.requestTitle || request.title || 'Заявка'}</h1>
-                                <p className="catalog__lead">
-                                    {labelOf(ENGAGEMENT, request.engagement)} · {namesById(request.cityIds, cities)} · {labelOf(COOPERATION_FORMAT, request.cooperationFormat)} · {request.paid === true && request.salary != null ? `${request.salary} ₽/мес` : 'Без оплаты'}
-                                </p>
-                            </div>
-                        </header>
-
-                        <section className="catalog__block catalog__detailConditions">
-                            <h2 className="catalog__blockTitle">Задачи и требования</h2>
-                            <div className="catalog__detailCopy">
-                                {request.tasks ? <p>{request.tasks}</p> : null}
-                                {request.qualificationRequirements ? <p>{request.qualificationRequirements}</p> : null}
-                                {request.workConditions ? <p>{request.workConditions}</p> : null}
-                                <div className="catalog__detailCopyMeta">
-                                    <p>
-                                        {needed || '—'} студент · {labelOf(WEEKLY_LOAD, request.weeklyLoad)} · {labelOf(PAPERWORK, request.paperwork)}
-                                    </p>
-                                    <p>Набор до {formatWhen(request.publishedTo)}</p>
-                                </div>
-                                {request.scheduleNote ? <p>{request.scheduleNote}</p> : null}
-                                {request.extraInfo ? <p>{request.extraInfo}</p> : null}
-                            </div>
-                        </section>
-
-                        {canManage && !legacyArchived ? (
-                            <div className="catalog__actions catalog__detailActions">
-                                {!draft && canEditRequest ? <button type="button" className="catalog__btn catalog__btn--detailEditAction" disabled={saving} onClick={() => setEditing(true)}>Редактировать</button> : null}
-                                {draft ? <button type="button" className="catalog__btn" disabled={saving} onClick={handlePublish}>Опубликовать</button> : null}
-                                {open ? <button type="button" className="catalog__btn catalog__btn--detailCloseAction" disabled={saving} onClick={handleClose}>Закрыть предложение</button> : null}
-                            </div>
-                        ) : null}
-
-                        {isStudent && cardReady && responsesLoaded && cardId && !ownResponse ? (
-                            <div className="catalog__actions catalog__detailActions">
-                                <button
-                                    type="button"
-                                    className="catalog__btn catalog__btn--white catalog__detailRespondAction"
-                                    disabled={saving || !open}
-                                    onClick={handleRespond}
-                                >
-                                    {saving ? 'Отправка…' : 'Откликнуться'}
-                                </button>
-                            </div>
-                        ) : null}
-                        </div>
-
-                        {canManage ? (
-                            <aside className="catalog__detailRight">
-                                <h2 className="catalog__detailResponsesHeading">Отклики</h2>
-                                <section
-                                    className={`catalog__block catalog__detailResponses${responsesLoaded && responses.length === 0 ? ' catalog__detailResponses--empty' : ''}${responsesLoaded && responses.length > 0 ? ' catalog__detailResponses--filled' : ''}`}
-                                    aria-label="Отклики"
-                                >
-                                    {responseActionError ? (
-                                        <p className="catalog__detailResponseError" role="alert">{responseActionError}</p>
-                                    ) : null}
-                                    {!responsesLoaded ? (
-                                        <div className="catalog__detailResponsesState" role={loading ? 'status' : 'alert'}>
-                                            <p>{loading ? 'Загрузка откликов…' : 'Не удалось загрузить отклики'}</p>
-                                            {!loading ? (
-                                                <button type="button" className="catalog__detailResponsesRetry" onClick={load}>
-                                                    Повторить
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                    ) : responses.length === 0 ? (
-                                        <p className="catalog__detailResponsesEmpty">Пока нет откликов</p>
-                                    ) : (
-                                        <ul className="catalog__detailResponseList">
-                                            {responses.map((response, index) => {
-                                                const status = responseStatusMeta(response?.status);
-                                                const name = studentName(response);
-                                                const studentId = response?.studentId;
-                                                const date = formatResponseDate(responseDateValue(response));
-                                                const studentPath = studentId == null
-                                                    ? null
-                                                    : `/profile/${encodeURIComponent(String(studentId))}`;
-                                                return (
-                                                    <li key={response?.id ?? `${studentId ?? 'student'}-${index}`} className="catalog__detailResponseItem">
-                                                        <span className={`catalog__detailResponseAvatar catalog__detailResponseAvatar--${avatarTone(studentId || name)}`}>
-                                                            {studentInitials(response)}
-                                                        </span>
-                                                        <div className="catalog__detailResponseInfo">
-                                                            {studentPath ? (
-                                                                <Link className="catalog__detailResponseName" to={studentPath}>{name}</Link>
-                                                            ) : (
-                                                                <span className="catalog__detailResponseName">{name}</span>
-                                                            )}
-                                                            <span className="catalog__detailResponseSpeciality">
-                                                                {response?.speciality || response?.specialityName || 'Специальность не указана'}
-                                                            </span>
-                                                        </div>
-                                                        <div className="catalog__detailResponseMeta">
-                                                            <span className={`catalog__detailResponseStatus catalog__detailResponseStatus--${status.tone}`}>
-                                                                {status.label}
-                                                            </span>
-                                                            {date ? <time className="catalog__detailResponseDate">{date}</time> : null}
-                                                        </div>
-                                                        {String(response?.status || '').toUpperCase() === 'PENDING' && canReviewResponses ? (
-                                                            <div className="catalog__detailResponseActions">
-                                                                <button
-                                                                    type="button"
-                                                                    className="catalog__detailResponseAction catalog__detailResponseAction--accept"
-                                                                    aria-label="Принять отклик"
-                                                                    title={needed > 0 && acceptedResponses >= needed ? 'Все места заняты' : 'Принять'}
-                                                                    disabled={busyResponseId != null || (needed > 0 && acceptedResponses >= needed)}
-                                                                    onClick={() => handleResponseDecision(response, true)}
-                                                                >
-                                                                    {busyResponseId === String(response.id) ? '…' : (
-                                                                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>
-                                                                    )}
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className="catalog__detailResponseAction catalog__detailResponseAction--reject"
-                                                                    aria-label="Отклонить отклик"
-                                                                    title="Отклонить"
-                                                                    disabled={busyResponseId != null}
-                                                                    onClick={() => handleResponseDecision(response, false)}
-                                                                >
-                                                                    {busyResponseId === String(response.id) ? '…' : (
-                                                                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
-                                                                    )}
-                                                                </button>
-                                                            </div>
-                                                        ) : null}
-                                                    </li>
-                                                );
-                                            })}
-                                        </ul>
-                                    )}
-                                </section>
-                            </aside>
-                        ) : null}
-
-                        {isStudent ? (
-                            <aside className="catalog__detailRight">
-                                <h2 className="catalog__detailResponsesHeading">Мой отклик</h2>
-                                <section
-                                    className="catalog__block catalog__detailResponses catalog__detailResponses--empty catalog__detailStudentResponse"
-                                    aria-label="Мой отклик"
-                                >
-                                    {!cardReady ? (
-                                        <p>Загрузка отклика…</p>
-                                    ) : !responsesLoaded ? (
-                                        <div className="catalog__detailResponsesState" role="alert">
-                                            <p>Не удалось проверить, отправлен ли отклик. Повторите загрузку.</p>
-                                            <button type="button" className="catalog__detailResponsesRetry" onClick={load}>
-                                                Повторить
-                                            </button>
-                                        </div>
-                                    ) : !cardId ? (
-                                        <p>Не удалось определить карточку студента. Обновите страницу.</p>
-                                    ) : ownResponse ? (
-                                        <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
-                                            {labelOf(RESPONSE_STATUS, ownResponse.status)}
-                                        </span>
-                                    ) : (
-                                        <p>
-                                            {open ? 'Откликнитесь, если заявка вам подходит.' : 'Заявка недоступна для отклика.'}
-                                        </p>
-                                    )}
-                                </section>
-                            </aside>
-                        ) : null}
-                    </article>
+                    <RecruitmentRequestDetail
+                        request={request}
+                        expired={expired}
+                        effectiveStatus={effectiveStatus}
+                        specialities={specialities}
+                        cities={cities}
+                        responses={responses}
+                        responsesLoaded={responsesLoaded}
+                        loading={loading}
+                        canManage={canManage}
+                        canEditRequest={canEditRequest}
+                        canReviewResponses={canReviewResponses}
+                        draft={draft}
+                        open={open}
+                        legacyArchived={legacyArchived}
+                        saving={saving}
+                        deleting={deleting}
+                        busyResponseId={busyResponseId}
+                        responseActionError={responseActionError}
+                        isStudent={isStudent}
+                        cardReady={cardReady}
+                        cardId={cardId}
+                        ownResponse={ownResponse}
+                        needed={needed}
+                        acceptedResponses={acceptedResponses}
+                        onEdit={() => setEditing(true)}
+                        onPublish={handlePublish}
+                        onClose={handleClose}
+                        onDelete={handleDelete}
+                        onRespond={handleRespond}
+                        onDecision={handleResponseDecision}
+                        onRetry={load}
+                    />
                 ) : null}
             </main>
             )}
