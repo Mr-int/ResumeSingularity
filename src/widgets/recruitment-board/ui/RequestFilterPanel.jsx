@@ -308,8 +308,9 @@ const NumberRangeField = ({
                                 type="text"
                                 className="requestsPage__filterInput"
                                 value={filters[key] ?? ''}
-                                onChange={(event) => onChange(key, event.target.value)}
+                                onChange={(event) => onChange(key, event.target.value.replace(/\D+/g, ''))}
                                 inputMode={inputMode}
+                                pattern="[0-9]*"
                                 placeholder={placeholder}
                                 autoComplete="off"
                                 aria-invalid={invalid || undefined}
@@ -611,7 +612,7 @@ const RequestFilterPanel = ({
                         filters={draft}
                         errors={errors}
                         onChange={setField}
-                        inputMode="decimal"
+                        inputMode="numeric"
                         suffix="₽"
                     />
 
