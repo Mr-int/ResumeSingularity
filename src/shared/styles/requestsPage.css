@@ -470,25 +470,26 @@
 }
 
 .requestsPage__card--highlight {
-    animation: requestsPageCardHighlight 3s ease-out;
+    animation: requestsPageCardHighlight 3.5s ease-out;
 }
 
 @keyframes requestsPageCardHighlight {
-    0% {
-        background-color: rgba(255, 89, 194, 0.36);
+    0%,
+    18% {
+        background-color: #45484c;
         box-shadow:
-            0 0 0 2px rgba(255, 89, 194, 0.78),
-            0 0 34px rgba(255, 89, 194, 0.34);
+            0 0 0 1.5px rgba(255, 255, 255, 0.28),
+            0 0 26px rgba(255, 255, 255, 0.12);
     }
-    55% {
-        background-color: rgba(255, 89, 194, 0.22);
+    60% {
+        background-color: #393c3f;
         box-shadow:
-            0 0 0 2px rgba(255, 89, 194, 0.52),
-            0 0 24px rgba(255, 89, 194, 0.2);
+            0 0 0 1.5px rgba(255, 255, 255, 0.18),
+            0 0 18px rgba(255, 255, 255, 0.06);
     }
     100% {
         background-color: var(--requests-card);
-        box-shadow: 0 0 0 0 rgba(255, 89, 194, 0);
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
     }
 }
 

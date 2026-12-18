@@ -222,17 +222,31 @@ const CreateRecruitmentRequestPage = () => {
                 await publishRecruitmentDraft(savedDraftIdRef.current);
             } else {
                 const created = await createRecruitmentRequest(payload);
-                const rawId = created?.id ?? created?.requestId ?? created?.data?.id ?? created?.data?.requestId;
+                const rawId = created?.id
+                    ?? created?.requestId
+                    ?? created?.data?.id
+                    ?? created?.data?.requestId
+                    ?? created?.request?.id
+                    ?? created?.recruitmentRequest?.id;
                 createdRequestId = rawId == null || rawId === '' ? null : String(rawId);
             }
 
             const highlightTitle = payload.companyName || payload.requestTitle || payload.title || '';
+            const highlightState = {
+                highlightRequestId: createdRequestId,
+                highlightTitle,
+                savedAt: Date.now(),
+            };
+            try {
+                window.sessionStorage.setItem('recruitmentHighlightRequest', JSON.stringify(highlightState));
+            } catch {
+                // sessionStorage может быть недоступен — тогда работает только state перехода.
+            }
             clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
-            navigate('/recruitment-requests?sortBy=publishedFrom&sortDirection=DESC', {
+            navigate('/recruitment-requests?sortBy=updatedAt&sortDirection=DESC', {
                 state: {
                     notice: 'Заявка создана',
-                    highlightRequestId: createdRequestId,
-                    highlightTitle,
+                    ...highlightState,
                 },
             });
         } catch (createError) {

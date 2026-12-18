@@ -149,6 +149,7 @@ const RecruiterRequestsPage = () => {
     const [deletingId, setDeletingId] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [highlightTarget, setHighlightTarget] = useState(null);
+    const highlightSearchRef = useRef(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const commitUrlState = useCallback((patch = {}, { resetPage = false, replace = false } = {}) => {
@@ -286,33 +287,111 @@ const RecruiterRequestsPage = () => {
 
     useEffect(() => {
         const state = location.state;
-        if (!state) return;
-        if (state.notice) setNotice(state.notice);
+        let highlightSource = state;
+        if (!state) {
+            try {
+                const raw = window.sessionStorage.getItem('recruitmentHighlightRequest');
+                const saved = raw ? JSON.parse(raw) : null;
+                if (saved && Date.now() - Number(saved.savedAt || 0) < 60000) {
+                    highlightSource = saved;
+                }
+            } catch {
+                highlightSource = null;
+            }
+        }
+        if (!highlightSource) return;
+        if (highlightSource.notice) setNotice(highlightSource.notice);
         if (
-            (state.highlightRequestId != null && String(state.highlightRequestId).trim() !== '')
-            || (state.highlightTitle && String(state.highlightTitle).trim() !== '')
+            (highlightSource.highlightRequestId != null && String(highlightSource.highlightRequestId).trim() !== '')
+            || (highlightSource.highlightTitle && String(highlightSource.highlightTitle).trim() !== '')
         ) {
+            highlightSearchRef.current = null;
             setHighlightTarget({
-                id: state.highlightRequestId != null && String(state.highlightRequestId).trim() !== ''
-                    ? String(state.highlightRequestId)
+                id: highlightSource.highlightRequestId != null && String(highlightSource.highlightRequestId).trim() !== ''
+                    ? String(highlightSource.highlightRequestId)
                     : null,
-                title: state.highlightTitle ? String(state.highlightTitle) : '',
+                title: highlightSource.highlightTitle ? String(highlightSource.highlightTitle) : '',
             });
         }
-        navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+        try {
+            window.sessionStorage.removeItem('recruitmentHighlightRequest');
+        } catch {
+            // ignore
+        }
+        if (state) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     }, [location.pathname, location.search, location.state, navigate]);
 
     useEffect(() => {
-        if (!highlightTarget || listLoading || tab !== 'requests') return undefined;
+        if (!highlightTarget || listLoading || listError || tab !== 'requests') return undefined;
         const hasTarget = pageRequests.some((request) => (
             highlightTarget.id
                 ? String(request.id) === highlightTarget.id
                 : requestTitle(request, specialities) === highlightTarget.title
         ));
-        if (!hasTarget) return undefined;
-        const timer = window.setTimeout(() => setHighlightTarget(null), 3200);
-        return () => window.clearTimeout(timer);
-    }, [highlightTarget, listLoading, tab, pageRequests, specialities]);
+        if (hasTarget) {
+            const timer = window.setTimeout(() => setHighlightTarget(null), 3800);
+            return () => window.clearTimeout(timer);
+        }
+
+        const targetKey = highlightTarget.id || highlightTarget.title;
+        if (!targetKey || highlightSearchRef.current === targetKey) return undefined;
+        highlightSearchRef.current = targetKey;
+
+        let cancelled = false;
+        const criteria = toRequestFilterCriteria({
+            status: statusFilter,
+            filters: activeFilters,
+            sortValue,
+        });
+
+        (async () => {
+            try {
+                let current = 0;
+                let totalPages = 1;
+                let foundPage = null;
+                while (current < totalPages && current < 10 && !cancelled) {
+                    const result = await filterRecruitmentRequests({
+                        ...criteria,
+                        page: current,
+                        size: REQUESTS_PAGE_SIZE,
+                    });
+                    const rows = result.data || [];
+                    const found = rows.some((request) => (
+                        highlightTarget.id
+                            ? String(request.id) === highlightTarget.id
+                            : requestTitle(request, specialities) === highlightTarget.title
+                    ));
+                    if (found) {
+                        foundPage = current + 1;
+                        break;
+                    }
+                    totalPages = Math.max(1, Number(result.totalPages) || 1);
+                    current += 1;
+                }
+                if (!cancelled && foundPage && foundPage !== page) {
+                    commitUrlState({ page: foundPage });
+                }
+            } catch {
+                // Если поиск страницы не удался, просто остаёмся на текущей.
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        highlightTarget,
+        listLoading,
+        listError,
+        tab,
+        pageRequests,
+        specialities,
+        statusFilter,
+        activeFilters,
+        sortValue,
+        page,
+        commitUrlState,
+    ]);
 
     useEffect(() => {
         setFilterPanelOpen(false);
