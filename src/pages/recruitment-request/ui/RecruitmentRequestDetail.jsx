@@ -93,12 +93,12 @@ const RecruitmentRequestDetail = ({
     const showDirectDelete = canManageActive && isClosed;
     const showMenu = canManageActive && !isClosed;
     const showStudentApply = isStudent && cardReady && responsesLoaded && cardId && !ownResponse;
-    const showActions = showEdit || showPublish || showClose || showDirectDelete || showMenu || showStudentApply;
+    const showActions = showEdit || showPublish || showClose || showDirectDelete || showMenu;
     const showResponsesPanel = canManage;
 
     return (
         <article
-            className={`catalog__article catalog__article--detail requestDetail${showResponsesPanel ? '' : ' requestDetail--single'}`}
+            className={`catalog__article catalog__article--detail requestDetail${showResponsesPanel ? '' : ' requestDetail--single'}${showStudentApply ? ' requestDetail--student' : ''}`}
         >
             <div className="requestDetail__left">
                 <section className="requestDetail__card" aria-labelledby="request-detail-title">
@@ -203,16 +203,6 @@ const RecruitmentRequestDetail = ({
                                 {deleting ? 'Удаление…' : 'Удалить заявку'}
                             </button>
                         ) : null}
-                        {showStudentApply ? (
-                            <button
-                                type="button"
-                                className="requestDetail__action requestDetail__action--primary"
-                                disabled={saving || !open}
-                                onClick={onRespond}
-                            >
-                                {saving ? 'Отправка…' : 'Откликнуться'}
-                            </button>
-                        ) : null}
                         {showMenu ? (
                             <RequestActionsMenu
                                 draft={draft}
@@ -224,6 +214,24 @@ const RecruitmentRequestDetail = ({
                     </div>
                 ) : null}
             </div>
+
+            {showStudentApply ? (
+                <aside className="requestDetail__studentAction" aria-label="Отклик на заявку">
+                    <button
+                        type="button"
+                        className="requestDetail__action requestDetail__action--primary requestDetail__studentApply"
+                        disabled={saving || !open}
+                        onClick={onRespond}
+                    >
+                        {saving ? 'Отправка…' : 'Откликнуться'}
+                    </button>
+                    {!open ? (
+                        <span className="requestDetail__studentActionHint">
+                            Отклик сейчас недоступен
+                        </span>
+                    ) : null}
+                </aside>
+            ) : null}
 
             {showResponsesPanel ? (
                 <RequestStudentsPanel

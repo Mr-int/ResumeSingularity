@@ -313,12 +313,34 @@ const StudentOffersPage = () => {
                     ariaLabel="Раздел предложений"
                 />
 
-                <Toast key={notice} message={notice} onClose={() => setNotice('')} />
-                {info ? <p className="requestsPage__note" role="status">{info}</p> : null}
-                {actionError ? <p className="requestsPage__error" role="alert">{actionError}</p> : null}
-                {dictionaryWarning ? <p className="requestsPage__note">{dictionaryWarning}</p> : null}
+                <Toast key={`notice:${notice}`} message={notice} onClose={() => setNotice('')} />
+                <Toast
+                    key={`info:${info}`}
+                    message={info}
+                    tone="info"
+                    onClose={() => setInfo('')}
+                />
+                <Toast
+                    key={`error:${actionError}`}
+                    message={actionError}
+                    tone="error"
+                    onClose={() => setActionError('')}
+                />
+                <Toast
+                    key={`warning:${dictionaryWarning}`}
+                    message={dictionaryWarning}
+                    tone="warning"
+                    onClose={() => setDictionaryWarning('')}
+                />
+                {truncatedResponses ? (
+                    <Toast
+                        key="offer-truncated-responses"
+                        message={`Отклики загружены для первых ${MAX_OFFERS_WITH_RESPONSES} предложений.`}
+                        tone="info"
+                    />
+                ) : null}
 
-                {loading ? <p className="requestsPage__note" role="status">Загрузка предложений…</p> : null}
+                {loading ? <p className="requestsPage__loading" role="status">Загрузка предложений…</p> : null}
 
                 {!loading && loadError ? (
                     <EmptyState
@@ -397,16 +419,6 @@ const StudentOffersPage = () => {
                             sortOptions={RESPONSE_SORT_OPTIONS}
                             onSortChange={setResponseSort}
                         />
-
-                        {truncatedResponses ? (
-                            <p className="requestsPage__note">
-                                Отклики загружены для первых
-                                {' '}
-                                {MAX_OFFERS_WITH_RESPONSES}
-                                {' '}
-                                предложений.
-                            </p>
-                        ) : null}
 
                         {filteredResponses.length > 0 ? (
                             <div className="requestsPage__offers">

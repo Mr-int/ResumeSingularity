@@ -1,19 +1,23 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './toast.css';
 
 const TOAST_DURATION_MS = 3000;
 
 const Toast = ({ message, tone = 'success', onClose }) => {
+    const [hidden, setHidden] = useState(false);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 
     useEffect(() => {
         if (!message) return undefined;
-        const timer = window.setTimeout(() => onCloseRef.current?.(), TOAST_DURATION_MS);
+        const timer = window.setTimeout(() => {
+            setHidden(true);
+            onCloseRef.current?.();
+        }, TOAST_DURATION_MS);
         return () => window.clearTimeout(timer);
     }, [message]);
 
-    if (!message) return null;
+    if (!message || hidden) return null;
 
     return (
         <div

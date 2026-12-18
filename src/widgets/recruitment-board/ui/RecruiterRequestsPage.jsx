@@ -653,9 +653,33 @@ const RecruiterRequestsPage = () => {
                     responsesCount={responses.length}
                 />
 
-                <Toast key={notice} message={notice} onClose={() => setNotice('')} />
-                {actionError ? <p className="requestsPage__error" role="alert">{actionError}</p> : null}
-                {dictionaryWarning ? <p className="requestsPage__note">{dictionaryWarning}</p> : null}
+                <Toast key={`notice:${notice}`} message={notice} onClose={() => setNotice('')} />
+                <Toast
+                    key={`error:${actionError}`}
+                    message={actionError}
+                    tone="error"
+                    onClose={() => setActionError('')}
+                />
+                <Toast
+                    key={`warning:${dictionaryWarning}`}
+                    message={dictionaryWarning}
+                    tone="warning"
+                    onClose={() => setDictionaryWarning('')}
+                />
+                {truncatedResponses ? (
+                    <Toast
+                        key="truncated-responses"
+                        message={`Отклики загружены для первых ${MAX_REQUESTS_WITH_RESPONSES} заявок.`}
+                        tone="info"
+                    />
+                ) : null}
+                {responseErrorCount > 0 ? (
+                    <Toast
+                        key={`response-errors:${responseErrorCount}`}
+                        message={`Не удалось загрузить отклики по ${responseErrorCount} заявкам — список может быть неполным.`}
+                        tone="warning"
+                    />
+                ) : null}
 
                 {tab === 'requests' ? (
                     <>
@@ -783,7 +807,7 @@ const RecruiterRequestsPage = () => {
 
                 {tab === 'responses' ? (
                     <>
-                        {loading ? <p className="requestsPage__note" role="status">Загрузка заявок…</p> : null}
+                        {loading ? <p className="requestsPage__loading" role="status">Загрузка заявок…</p> : null}
                         {!loading && workspaceError ? (
                             <EmptyState
                                 title="Не удалось загрузить заявки"
@@ -822,26 +846,6 @@ const RecruiterRequestsPage = () => {
                                             Показать все
                                         </button>
                                     </div>
-                                ) : null}
-
-                                {truncatedResponses ? (
-                                    <p className="requestsPage__note">
-                                        Отклики загружены для первых
-                                        {' '}
-                                        {MAX_REQUESTS_WITH_RESPONSES}
-                                        {' '}
-                                        заявок.
-                                    </p>
-                                ) : null}
-
-                                {responseErrorCount > 0 ? (
-                                    <p className="requestsPage__note">
-                                        Не удалось загрузить отклики по
-                                        {' '}
-                                        {responseErrorCount}
-                                        {' '}
-                                        заявкам — список может быть неполным.
-                                    </p>
                                 ) : null}
 
                                 {filteredResponses.length > 0 ? (

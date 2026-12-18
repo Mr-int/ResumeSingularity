@@ -10,6 +10,7 @@ import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, pu
 import { draftPayloadFromForm, emptyRequestForm, payloadFromForm } from '../../../entities/recruitment-request/index.js';
 import { clearRequestDraft, NEW_REQUEST_DRAFT_KEY, readRequestDraft, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
+import Toast from '../../../shared/ui/toast/Toast.jsx';
 import '../../../shared/styles/requestsPage.css';
 
 const AUTOSAVE_DELAY_MS = 1200;
@@ -278,11 +279,14 @@ const CreateRecruitmentRequestPage = () => {
                 </Link>
                 <h1 className="requestsPage__createTitle">Создать заявку</h1>
 
-                {dictionaryWarning ? (
-                    <p className="requestsPage__note">{dictionaryWarning}</p>
-                ) : null}
+                <Toast
+                    key={`warning:${dictionaryWarning}`}
+                    message={dictionaryWarning}
+                    tone="warning"
+                    onClose={() => setDictionaryWarning('')}
+                />
                 {dictionariesLoading ? (
-                    <p className="requestsPage__note" role="status">Загрузка справочников…</p>
+                    <p className="requestsPage__loading" role="status">Загрузка справочников…</p>
                 ) : null}
 
                 <form onSubmit={handleCreate} noValidate>

@@ -1,7 +1,94 @@
 const STATE_KEY = 'resume:offline-demo-state';
 const SESSION_KEY = 'resume:offline-demo-session';
 
+const SEED_VERSION = 2;
+
+const makeStudent = (index, firstName, lastName, speciality, course, city, skills) => ({
+    id: `demo-student-${index}`,
+    firstName,
+    lastName,
+    email: index === 1 ? 'student.demo@example.test' : `student${index}.demo@example.test`,
+    username: index === 1 ? 'student.demo' : `student${index}.demo`,
+    speciality,
+    course: String(course),
+    city,
+    bio: `${firstName} ${lastName} — студент, который ищет практику и готов решать реальные задачи.`,
+    skills,
+    publicProfileConsent: true,
+    imagePath: `demo/student-${index}.svg`,
+});
+
+const makeResponse = (index, requestId, student, status, createdAt) => ({
+    id: `demo-response-${index}`,
+    requestId,
+    studentId: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    speciality: student.speciality,
+    status,
+    createdAt,
+});
+
+const demoStudents = [
+    makeStudent(1, 'Анна', 'Соколова', 'Frontend-разработка', 3, 'Екатеринбург', [
+        { id: 1, name: 'JavaScript' }, { id: 2, name: 'React' }, { id: 3, name: 'Figma' },
+    ]),
+    makeStudent(2, 'Михаил', 'Орлов', 'Backend-разработка', 4, 'Москва', [
+        { id: 4, name: 'Git' }, { id: 5, name: 'Python' }, { id: 6, name: 'SQL' },
+    ]),
+    makeStudent(3, 'Дарья', 'Волкова', 'Дизайн', 2, 'Екатеринбург', [
+        { id: 3, name: 'Figma' }, { id: 7, name: 'UX/UI' },
+    ]),
+    makeStudent(4, 'Иван', 'Лебедев', 'Frontend-разработка', 3, 'Санкт-Петербург', [
+        { id: 1, name: 'JavaScript' }, { id: 2, name: 'React' }, { id: 4, name: 'Git' },
+    ]),
+    makeStudent(5, 'Мария', 'Новикова', 'Аналитика данных', 4, 'Москва', [
+        { id: 6, name: 'SQL' }, { id: 8, name: 'Python' }, { id: 9, name: 'Tableau' },
+    ]),
+    makeStudent(6, 'Егор', 'Козлов', 'Backend-разработка', 2, 'Екатеринбург', [
+        { id: 5, name: 'Python' }, { id: 6, name: 'SQL' }, { id: 4, name: 'Git' },
+    ]),
+    makeStudent(7, 'София', 'Морозова', 'Дизайн', 3, 'Санкт-Петербург', [
+        { id: 3, name: 'Figma' }, { id: 7, name: 'UX/UI' },
+    ]),
+    makeStudent(8, 'Артём', 'Павлов', 'Frontend-разработка', 1, 'Москва', [
+        { id: 1, name: 'JavaScript' }, { id: 2, name: 'React' },
+    ]),
+    makeStudent(9, 'Виктория', 'Семёнова', 'Маркетинг', 3, 'Екатеринбург', [
+        { id: 10, name: 'Маркетинг' }, { id: 11, name: 'Аналитика' },
+    ]),
+    makeStudent(10, 'Никита', 'Фролов', 'Backend-разработка', 4, 'Санкт-Петербург', [
+        { id: 5, name: 'Python' }, { id: 6, name: 'SQL' }, { id: 4, name: 'Git' },
+    ]),
+];
+
+const makeRequest = (index, overrides) => ({
+    id: `demo-request-${index}`,
+    recruiterId: 'demo-recruiter-1',
+    status: 'OPEN',
+    companyId: 1,
+    studentCount: 2,
+    cooperationFormat: 'INTERNSHIP',
+    workFormat: 'HYBRID',
+    createdAt: `2026-01-${String(index + 9).padStart(2, '0')}T09:00:00`,
+    specialityIds: [1],
+    cityIds: [1],
+    skillIds: [1, 2],
+    tasks: 'Решать практические задачи вместе с наставником и продуктовой командой.',
+    qualificationRequirements: 'Базовые знания по специальности, внимательность и желание учиться.',
+    workConditions: 'Гибкий график, поддержка наставника и реальные задачи в команде.',
+    paid: true,
+    salary: 60000,
+    paperwork: 'SELF_EMPLOYED',
+    engagement: 'PART_TIME',
+    weeklyLoad: 'H20_TO_39',
+    publishedFrom: '2026-01-15T10:00:00',
+    publishedTo: '2026-12-31T18:00:00',
+    ...overrides,
+});
+
 const seed = {
+    seedVersion: SEED_VERSION,
     users: {
         'student.demo': {
             password: 'demo12345', role: 'STUDENT', id: 'demo-student-1',
@@ -12,14 +99,7 @@ const seed = {
             email: 'partner.demo@example.test', username: 'partner.demo',
         },
     },
-    students: [{
-        id: 'demo-student-1', firstName: 'Анна', lastName: 'Соколова',
-        email: 'student.demo@example.test', username: 'student.demo',
-        speciality: 'Frontend-разработка', course: '3', city: 'Екатеринбург',
-        bio: 'Создаю понятные интерфейсы и люблю превращать сложные задачи в аккуратные продукты.',
-        skills: [{ id: 1, name: 'JavaScript' }, { id: 2, name: 'React' }, { id: 3, name: 'Figma' }],
-        publicProfileConsent: true, imagePath: 'demo/student.svg',
-    }],
+    students: demoStudents,
     recruiters: [{
         id: 'demo-recruiter-1', firstName: 'Алексей', lastName: 'Смирнов', middleName: 'Игоревич',
         companyName: 'Контур', email: 'partner.demo@example.test', phoneNumber: '+79990000001',
@@ -27,24 +107,156 @@ const seed = {
         username: 'partner.demo', city: 'Екатеринбург', cooperationFormat: 'INTERNSHIP',
         bio: 'Продуктовая команда, которая помогает студентам начинать карьеру на реальных задачах.',
     }],
-    specialities: [{ id: 1, name: 'Frontend-разработка' }, { id: 2, name: 'Дизайн' }, { id: 3, name: 'Маркетинг' }],
+    specialities: [
+        { id: 1, name: 'Frontend-разработка' },
+        { id: 2, name: 'Дизайн' },
+        { id: 3, name: 'Маркетинг' },
+        { id: 4, name: 'Backend-разработка' },
+        { id: 5, name: 'Аналитика данных' },
+    ],
     cities: [{ id: 1, name: 'Екатеринбург' }, { id: 2, name: 'Москва' }, { id: 3, name: 'Санкт-Петербург' }],
     companies: [{ id: 1, name: 'Контур' }],
-    skills: [{ id: 1, name: 'JavaScript' }, { id: 2, name: 'React' }, { id: 3, name: 'Figma' }, { id: 4, name: 'Git' }],
-    projects: [{ id: 'demo-project-1', title: 'Бот для записи на занятия', description: 'Сервис помогает студентам выбирать время и получать напоминания.', ownerId: 'demo-student-1', status: 'PUBLISHED' }],
-    requests: [{
-        id: 'demo-request-1', recruiterId: 'demo-recruiter-1', status: 'OPEN',
-        companyId: 1, companyName: 'Стажировка в продуктовой команде «Контур»', studentCount: 2,
-        cooperationFormat: 'INTERNSHIP', workFormat: 'HYBRID',
-        createdAt: '2026-01-10T09:00:00',
-        specialityIds: [1], cityIds: [1], skillIds: [1, 2],
-        tasks: 'Собрать интерфейс личного кабинета студента на React.',
-        qualificationRequirements: 'HTML/CSS, JavaScript, базовый React и Git.',
-        workConditions: 'Гибридный формат, наставник и реальные задачи продуктовой команды.',
-        paid: true, salary: 60000, paperwork: 'SELF_EMPLOYED', engagement: 'PART_TIME', weeklyLoad: 'H20_TO_39',
-        publishedFrom: '2026-01-15T10:00:00', publishedTo: '2026-12-31T18:00:00',
+    skills: [
+        { id: 1, name: 'JavaScript' },
+        { id: 2, name: 'React' },
+        { id: 3, name: 'Figma' },
+        { id: 4, name: 'Git' },
+        { id: 5, name: 'Python' },
+        { id: 6, name: 'SQL' },
+        { id: 7, name: 'UX/UI' },
+        { id: 8, name: 'Python' },
+        { id: 9, name: 'Tableau' },
+        { id: 10, name: 'Маркетинг' },
+        { id: 11, name: 'Аналитика' },
+    ],
+    projects: [{
+        id: 'demo-project-1',
+        title: 'Бот для записи на занятия',
+        description: 'Сервис помогает студентам выбирать время и получать напоминания.',
+        ownerId: 'demo-student-1',
+        status: 'PUBLISHED',
     }],
-    responses: [{ id: 'demo-response-1', requestId: 'demo-request-1', studentId: 'demo-student-1', status: 'PENDING' }],
+    requests: [
+        makeRequest(1, {
+            companyName: 'Стажировка в продуктовой команде «Контур»',
+            studentCount: 2,
+            specialityIds: [1],
+            cityIds: [1],
+            tasks: 'Собрать интерфейс личного кабинета студента на React.',
+            qualificationRequirements: 'HTML/CSS, JavaScript, базовый React и Git.',
+            workConditions: 'Гибридный формат, наставник и реальные задачи продуктовой команды.',
+            salary: 60000,
+        }),
+        makeRequest(2, {
+            companyName: 'Frontend-разработчик в учебном портале',
+            studentCount: 3,
+            cooperationFormat: 'VACANCY',
+            workFormat: 'REMOTE',
+            specialityIds: [1],
+            cityIds: [2],
+            salary: 80000,
+            engagement: 'FULL_TIME',
+        }),
+        makeRequest(3, {
+            companyName: 'Дизайнер интерфейсов для мобильного приложения',
+            studentCount: 1,
+            cooperationFormat: 'INTERNSHIP',
+            workFormat: 'HYBRID',
+            specialityIds: [2],
+            cityIds: [3],
+            paid: false,
+            salary: 0,
+        }),
+        makeRequest(4, {
+            companyName: 'Backend-разработчик на Python',
+            studentCount: 2,
+            cooperationFormat: 'VACANCY',
+            workFormat: 'OFFICE',
+            specialityIds: [4],
+            cityIds: [2],
+            salary: 90000,
+            engagement: 'FULL_TIME',
+        }),
+        makeRequest(5, {
+            companyName: 'Аналитик данных в продуктовую команду',
+            studentCount: 2,
+            cooperationFormat: 'INTERNSHIP',
+            workFormat: 'HYBRID',
+            specialityIds: [5],
+            cityIds: [1],
+            salary: 50000,
+        }),
+        makeRequest(6, {
+            companyName: 'Маркетолог-стажёр',
+            studentCount: 1,
+            cooperationFormat: 'INTERNSHIP',
+            workFormat: 'REMOTE',
+            specialityIds: [3],
+            cityIds: [1],
+            paid: false,
+            salary: 0,
+        }),
+        makeRequest(7, {
+            companyName: 'Разработчик React-приложений',
+            studentCount: 4,
+            cooperationFormat: 'VACANCY',
+            workFormat: 'HYBRID',
+            specialityIds: [1],
+            cityIds: [3],
+            salary: 75000,
+            engagement: 'FULL_TIME',
+        }),
+        makeRequest(8, {
+            companyName: 'Стажировка QA-инженера',
+            status: 'CLOSED',
+            studentCount: 1,
+            cooperationFormat: 'INTERNSHIP',
+            workFormat: 'OFFICE',
+            specialityIds: [1],
+            cityIds: [2],
+            salary: 40000,
+            publishedFrom: '2025-09-01T10:00:00',
+            publishedTo: '2026-01-31T18:00:00',
+        }),
+        makeRequest(9, {
+            companyName: 'Специалист по контенту',
+            status: 'CLOSED',
+            studentCount: 1,
+            cooperationFormat: 'OTHER',
+            workFormat: 'REMOTE',
+            specialityIds: [3],
+            cityIds: [1],
+            paid: false,
+            salary: 0,
+            publishedFrom: '2025-10-01T10:00:00',
+            publishedTo: '2026-02-15T18:00:00',
+        }),
+        makeRequest(10, {
+            companyName: 'Черновик: Python-разработчик',
+            status: 'DRAFT',
+            studentCount: 2,
+            cooperationFormat: 'VACANCY',
+            workFormat: 'REMOTE',
+            specialityIds: [4],
+            cityIds: [3],
+            salary: 70000,
+            engagement: 'FULL_TIME',
+            publishedFrom: '',
+            publishedTo: '',
+        }),
+    ],
+    responses: [
+        makeResponse(1, 'demo-request-1', demoStudents[1], 'PENDING', '2026-02-01T10:15:00'),
+        makeResponse(2, 'demo-request-1', demoStudents[2], 'PENDING', '2026-02-01T11:20:00'),
+        makeResponse(3, 'demo-request-1', demoStudents[3], 'PENDING', '2026-02-02T09:05:00'),
+        makeResponse(4, 'demo-request-1', demoStudents[4], 'PENDING', '2026-02-02T12:40:00'),
+        makeResponse(5, 'demo-request-1', demoStudents[5], 'PENDING', '2026-02-03T14:10:00'),
+        makeResponse(6, 'demo-request-2', demoStudents[6], 'PENDING', '2026-02-03T15:30:00'),
+        makeResponse(7, 'demo-request-2', demoStudents[7], 'PENDING', '2026-02-04T10:00:00'),
+        makeResponse(8, 'demo-request-3', demoStudents[8], 'PENDING', '2026-02-04T11:45:00'),
+        makeResponse(9, 'demo-request-4', demoStudents[9], 'PENDING', '2026-02-05T09:30:00'),
+        makeResponse(10, 'demo-request-5', demoStudents[0], 'PENDING', '2026-02-05T13:15:00'),
+    ],
 };
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -199,6 +411,21 @@ async function handleOfflineRequest(input, init = {}) {
     if (path === 'auth/logout') { localStorage.removeItem(SESSION_KEY); return json({}, 204); }
     if (path === 'auth/refresh' || path === 'auth/admin/refresh') return json({}, 204);
 
+    if (path.startsWith('main/photo/')) {
+        const photoPath = decodeURIComponent(path.slice('main/photo/'.length));
+        const students = data.students || [];
+        const index = students.findIndex((item) => item.imagePath === photoPath);
+        const student = index >= 0 ? students[index] : null;
+        const initial = String(student?.firstName || 'С').trim().charAt(0).toUpperCase() || 'С';
+        const colors = ['#5B8DEF', '#E98A6D', '#7C6FE8', '#48A999', '#D77DA6', '#C29B4A', '#6A9FD8', '#9B7EDE', '#D9846B', '#5FA88A'];
+        const color = colors[Math.max(index, 0) % colors.length];
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320" viewBox="0 0 240 320"><rect width="240" height="320" fill="${color}"/><circle cx="120" cy="112" r="56" fill="rgba(255,255,255,0.24)"/><path d="M36 320c8-72 46-108 84-108s76 36 84 108z" fill="rgba(255,255,255,0.24)"/><text x="120" y="126" text-anchor="middle" font-family="Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">${initial}</text></svg>`;
+        return new Response(svg, {
+            status: 200,
+            headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' },
+        });
+    }
+
     const user = currentUser(data);
     if (!user) return json({ message: 'Требуется вход' }, 401);
     if (path === 'student/me') {
@@ -264,8 +491,38 @@ async function handleOfflineRequest(input, init = {}) {
         let item = data.requests.find((row) => String(row.id) === id);
         if (!item && action !== 'responses') return json({ message: 'Заявка не найдена' }, 404);
         if (action === 'responses') {
-            if (method === 'GET') return json(data.responses.filter((row) => row.requestId === id));
-            if (method === 'POST') { const response = { id: `demo-response-${Date.now()}`, requestId: id, studentId: user.id, status: 'PENDING' }; data.responses.push(response); writeState(data); return json(response, 201); }
+            if (method === 'GET') {
+                const rows = data.responses
+                    .filter((row) => row.requestId === id)
+                    .map((response) => {
+                        const student = (data.students || []).find(
+                            (item) => String(item.id) === String(response.studentId),
+                        );
+                        return {
+                            ...response,
+                            firstName: response.firstName || student?.firstName || '',
+                            lastName: response.lastName || student?.lastName || '',
+                            speciality: response.speciality || student?.speciality || '',
+                        };
+                    });
+                return json(rows);
+            }
+            if (method === 'POST') {
+                const student = (data.students || []).find((item) => String(item.id) === String(user.id));
+                const response = {
+                    id: `demo-response-${Date.now()}`,
+                    requestId: id,
+                    studentId: user.id,
+                    firstName: student?.firstName || '',
+                    lastName: student?.lastName || '',
+                    speciality: student?.speciality || '',
+                    status: 'PENDING',
+                    createdAt: new Date().toISOString(),
+                };
+                data.responses.push(response);
+                writeState(data);
+                return json(response, 201);
+            }
         }
         if (action === 'publish' || action === 'close') { item.status = action === 'publish' ? 'OPEN' : 'CLOSED'; writeState(data); return json(item); }
         if (action === 'delete') { item.status = 'DELETED'; writeState(data); return json({}, 204); }
@@ -283,7 +540,17 @@ async function handleOfflineRequest(input, init = {}) {
 
 export function installOfflineDemo() {
     if (!import.meta.env.DEV || import.meta.env.MODE !== 'demo') return;
-    if (!localStorage.getItem(STATE_KEY)) writeState(clone(seed));
+    const rawState = localStorage.getItem(STATE_KEY);
+    let shouldSeed = !rawState;
+    if (!shouldSeed) {
+        try {
+            const existing = JSON.parse(rawState);
+            if (Number(existing?.seedVersion || 0) < SEED_VERSION) shouldSeed = true;
+        } catch {
+            shouldSeed = true;
+        }
+    }
+    if (shouldSeed) writeState(clone(seed));
     const state = readState();
     const demoRecruiter = state.recruiters?.find((item) => item.id === 'demo-recruiter-1');
     const seedRecruiter = seed.recruiters[0];
@@ -329,5 +596,12 @@ export function installOfflineDemo() {
         if (requestUrl.includes('/api/v1/')) return handleOfflineRequest(input, init);
         return nativeFetch(input, init);
     };
-    window.__offlineDemo = { reset: () => { writeState(clone(seed)); localStorage.removeItem(SESSION_KEY); window.location.reload(); } };
+    window.__offlineDemo = {
+        reset: () => {
+            writeState(clone(seed));
+            localStorage.removeItem(SESSION_KEY);
+            localStorage.removeItem('recruitmentViewedResponses');
+            window.location.reload();
+        },
+    };
 }

@@ -32,6 +32,11 @@
     color: #FFFFFF;
 }
 
+.toast--warning {
+    border-color: rgba(255, 178, 83, 0.35);
+    color: #FFB253;
+}
+
 .toast--error {
     border-color: rgba(255, 131, 128, 0.35);
     color: #FF8380;

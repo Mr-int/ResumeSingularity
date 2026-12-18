@@ -226,10 +226,15 @@
 
 .requestsPage__ok,
 .requestsPage__note,
+.requestsPage__loading,
 .requestsPage__error {
     margin: 14px 0 0;
     font-size: 13px;
     line-height: 1.45;
+}
+
+.requestsPage__loading {
+    color: var(--requests-muted);
 }
 
 .requestsPage__ok {
@@ -371,15 +376,15 @@
 .requestsPage__sortSelect {
     position: relative;
     min-width: 0;
-    max-width: 230px;
+    max-width: 280px;
 }
 
 .requestsPage__sortButton {
     position: relative;
     display: block;
     min-width: 150px;
-    max-width: 230px;
-    padding: 0 25px 0 0;
+    max-width: 280px;
+    padding: 0 38px 0 0;
     border: 0;
     background: transparent;
     color: inherit;
@@ -387,6 +392,9 @@
     cursor: pointer;
     outline: none;
     text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .requestsPage__sortButton:focus-visible {
@@ -429,7 +437,7 @@
 
 .requestsPage__sortChevrons {
     position: absolute;
-    right: 13px;
+    right: 12px;
     top: 50%;
     transform: translateY(-50%);
     display: inline-flex;

@@ -20,8 +20,18 @@
 }
 
 .catalog__article--detail.requestDetail.requestDetail--single {
-    grid-template-columns: minmax(0, 687px);
-    justify-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 1200px;
+}
+
+.catalog__article--detail.requestDetail.requestDetail--single.requestDetail--student {
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+}
+
+.requestDetail--student .requestDetail__card {
+    padding-bottom: 116px;
 }
 
 .requestDetail__left {
@@ -235,6 +245,55 @@
 
 .requestDetail__action--danger:hover:not(:disabled) {
     background-color: rgba(233, 90, 87, 0.24);
+}
+
+/* Плавающая кнопка отклика у студента в правом нижнем углу карточки. */
+.requestDetail__studentAction {
+    position: absolute;
+    right: 32px;
+    bottom: 32px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 180px;
+}
+
+.requestDetail__studentAction .requestDetail__studentApply {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 52px;
+    padding: 0 20px;
+    border-radius: 16px;
+    background-color: #FFFFFF;
+    color: #2F2F2F;
+    font-size: 15px;
+    box-shadow:
+        0 14px 30px rgba(0, 0, 0, 0.35),
+        0 0 0 1px rgba(255, 255, 255, 0.08);
+    transition: transform 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.requestDetail__studentAction .requestDetail__studentApply:hover:not(:disabled) {
+    background-color: #F2F2F2;
+    transform: translateY(-1px);
+}
+
+.requestDetail__studentAction .requestDetail__studentApply:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+}
+
+.requestDetail__studentActionHint {
+    color: #B3B5B7;
+    font-family: 'StratosSemiLight', sans-serif;
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+}
+
+.requestDetail__studentAction .requestDetail__studentApply:focus-visible {
+    outline: 2px solid #5EE7DF;
+    outline-offset: 3px;
 }
 
 .requestDetail__menu {
@@ -591,7 +650,7 @@
     border-radius: 25.96px;
     background-color: transparent;
     opacity: 1;
-    transform: translate(-50%, calc(-50% + 5.3px)) rotate(12deg);
+    transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(10deg);
     pointer-events: none;
     will-change: transform, opacity;
 }
@@ -692,30 +751,30 @@
 @keyframes studentsPanelBackNext {
     0% {
         opacity: 0.7;
-        transform: translate(-50%, calc(-50% + 5.3px)) rotate(17deg) scale(0.96);
+        transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(14deg) scale(0.96);
     }
     60% {
         opacity: 1;
-        transform: translate(-50%, calc(-50% + 5.3px)) rotate(10.5deg) scale(1.01);
+        transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(8.5deg) scale(1.01);
     }
     100% {
         opacity: 1;
-        transform: translate(-50%, calc(-50% + 5.3px)) rotate(12deg) scale(1);
+        transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(10deg) scale(1);
     }
 }
 
 @keyframes studentsPanelBackPrev {
     0% {
         opacity: 0.7;
-        transform: translate(-50%, calc(-50% + 5.3px)) rotate(7deg) scale(0.96);
+        transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(5deg) scale(0.96);
     }
     60% {
         opacity: 1;
-        transform: translate(-50%, calc(-50% + 5.3px)) rotate(13.5deg) scale(1.01);
+        transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(11.5deg) scale(1.01);
     }
     100% {
         opacity: 1;
-        transform: translate(-50%, calc(-50% + 5.3px)) rotate(12deg) scale(1);
+        transform: translate(calc(-50% + 20px), calc(-50% + 8px)) rotate(10deg) scale(1);
     }
 }
 
@@ -1156,6 +1215,27 @@ a.studentResponseCard__name:hover {
         grid-template-columns: minmax(0, 1fr);
         width: 100%;
         max-width: 687px;
+    }
+
+    .catalog__article--detail.requestDetail.requestDetail--single.requestDetail--student {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .requestDetail--student .requestDetail__card {
+        padding-bottom: 104px;
+    }
+
+    .requestDetail__studentAction {
+        right: 20px;
+        bottom: 20px;
+        align-items: flex-end;
+        width: auto;
+    }
+
+    .requestDetail__studentAction .requestDetail__studentApply {
+        width: auto;
+        min-width: 160px;
+        padding: 0 24px;
     }
 
     .studentsPanel {
