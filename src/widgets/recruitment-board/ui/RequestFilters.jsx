@@ -67,12 +67,12 @@ const RequestFilters = ({
     onSortChange,
 }) => (
     <div className="requestsPage__toolbar">
-        <div className="requestsPage__filters" role="group" aria-label={ariaLabel}>
+        <div className="ds-list-filters" role="group" aria-label={ariaLabel}>
             {filters.map((item) => (
                 <button
                     key={item.id || 'all'}
                     type="button"
-                    className={`requestsPage__filter${active === item.id ? ' is-active' : ''}`}
+                    className="ds-button ds-button--ghost"
                     aria-pressed={active === item.id}
                     onClick={() => onChange(item.id)}
                 >
