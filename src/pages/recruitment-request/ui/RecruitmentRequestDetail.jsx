@@ -12,7 +12,7 @@ import {
     requestTitle,
 } from '../../../entities/recruitment-request/index.js';
 import { PencilIcon } from './requestDetailIcons.jsx';
-import { RequestActionsMenu, RequestStudentsPanel, StudentOwnPanel } from './RequestDetailPanels.jsx';
+import { RequestActionsMenu, RequestStudentsPanel } from './RequestDetailPanels.jsx';
 
 const formatSalaryAmount = (value) => String(Math.trunc(Number(value))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -95,11 +95,10 @@ const RecruitmentRequestDetail = ({
     const showStudentApply = isStudent && cardReady && responsesLoaded && cardId && !ownResponse;
     const showActions = showEdit || showPublish || showClose || showDirectDelete || showMenu || showStudentApply;
     const showResponsesPanel = canManage;
-    const showOwnPanel = isStudent;
 
     return (
         <article
-            className={`catalog__article catalog__article--detail requestDetail${showResponsesPanel || showOwnPanel ? '' : ' requestDetail--single'}`}
+            className={`catalog__article catalog__article--detail requestDetail${showResponsesPanel ? '' : ' requestDetail--single'}`}
         >
             <div className="requestDetail__left">
                 <section className="requestDetail__card" aria-labelledby="request-detail-title">
@@ -241,16 +240,6 @@ const RecruitmentRequestDetail = ({
                 />
             ) : null}
 
-            {showOwnPanel ? (
-                <StudentOwnPanel
-                    cardReady={cardReady}
-                    responsesLoaded={responsesLoaded}
-                    cardId={cardId}
-                    ownResponse={ownResponse}
-                    open={open}
-                    onRetry={onRetry}
-                />
-            ) : null}
         </article>
     );
 };

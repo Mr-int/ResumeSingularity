@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    formatResponseDate,
     responseDateValue,
-    responseStatusMeta,
     studentInitials,
     studentName,
 } from '../../../entities/recruitment-request/index.js';
@@ -357,60 +355,3 @@ export const RequestStudentsPanel = ({
     );
 };
 
-export const StudentOwnPanel = ({
-    cardReady,
-    responsesLoaded,
-    cardId,
-    ownResponse,
-    open,
-    onRetry,
-}) => {
-    const status = ownResponse ? responseStatusMeta(ownResponse.status || 'PENDING') : null;
-    const dateValue = ownResponse ? responseDateValue(ownResponse) : null;
-    const dateText = ownResponse ? formatResponseDate(dateValue) : null;
-
-    return (
-        <aside className="studentsPanel studentsPanel--student" aria-label="Мой отклик">
-            <span className="studentsPanel__badge">Мой отклик</span>
-
-            <div className="studentsPanel__stage studentsPanel__stage--own">
-                {!cardReady ? (
-                    <div className="studentsPanel__placeholder" role="status">
-                        <p>Загрузка отклика…</p>
-                    </div>
-                ) : !responsesLoaded ? (
-                    <div className="studentsPanel__placeholder" role="alert">
-                        <p>Не удалось проверить, отправлен ли отклик. Повторите загрузку.</p>
-                        <button type="button" className="studentsPanel__retry" onClick={onRetry}>
-                            Повторить
-                        </button>
-                    </div>
-                ) : !cardId ? (
-                    <div className="studentsPanel__placeholder">
-                        <p>Не удалось определить карточку студента. Обновите страницу.</p>
-                    </div>
-                ) : ownResponse ? (
-                    <article className="studentResponseCard studentResponseCard--own">
-                        <span className={`studentResponseCard__status studentResponseCard__status--${status?.tone || 'pending'}`}>
-                            {status?.label || 'Не указано'}
-                        </span>
-                        {dateText ? (
-                            <time className="studentResponseCard__date" dateTime={dateValue ? String(dateValue) : undefined}>
-                                {dateText}
-                            </time>
-                        ) : null}
-                        <p className="studentResponseCard__ownText">
-                            Работодатель увидит ваш отклик и сможет принять решение.
-                        </p>
-                    </article>
-                ) : (
-                    <div className="studentsPanel__placeholder">
-                        <p>{open ? 'Откликнитесь, если заявка вам подходит.' : 'Заявка недоступна для отклика.'}</p>
-                    </div>
-                )}
-            </div>
-
-            <MessagesLink />
-        </aside>
-    );
-};
