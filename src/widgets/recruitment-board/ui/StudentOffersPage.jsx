@@ -233,6 +233,15 @@ const StudentOffersPage = () => {
         return rows;
     }, [offers, formatFilter, offerSort]);
 
+    const responsesByRequestId = useMemo(() => {
+        const map = new Map();
+        myResponses.forEach((response) => {
+            if (response?.requestId == null) return;
+            map.set(String(response.requestId), response);
+        });
+        return map;
+    }, [myResponses]);
+
     const filteredResponses = useMemo(() => {
         const rows = responseStatusFilter
             ? myResponses.filter((response) => response.status === responseStatusFilter)
@@ -336,17 +345,22 @@ const StudentOffersPage = () => {
 
                         {filteredOffers.length > 0 ? (
                             <div className="requestsPage__offers">
-                                {filteredOffers.map((offer) => (
-                                    <JobOfferCard
-                                        key={offer.id}
-                                        request={offer}
-                                        specialities={specialities}
-                                        cities={cities}
-                                        onView={handleView}
-                                        onRespond={handleRespond}
-                                        busy={busyOfferId === String(offer.id)}
-                                    />
-                                ))}
+                                {filteredOffers.map((offer) => {
+                                    const ownResponse = responsesByRequestId.get(String(offer.id));
+                                    return (
+                                        <JobOfferCard
+                                            key={offer.id}
+                                            request={offer}
+                                            specialities={specialities}
+                                            cities={cities}
+                                            responded={Boolean(ownResponse)}
+                                            responseStatus={ownResponse?.status}
+                                            onView={handleView}
+                                            onRespond={handleRespond}
+                                            busy={busyOfferId === String(offer.id)}
+                                        />
+                                    );
+                                })}
                             </div>
                         ) : offers.length === 0 ? (
                             <EmptyState

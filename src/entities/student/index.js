@@ -9,6 +9,7 @@ export * from './api/companiesApi.js';
 export * from './lib/course.js';
 export * from './lib/mapEducation.js';
 export * from './lib/hasStudentProfilePhoto.js';
+export * from './lib/useStudentPhotoUrl.js';
 export * from './lib/skillChipAnimations.js';
 export * from './lib/specialtyIcon.js';
 export * from './lib/studentStatus.js';

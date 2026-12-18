@@ -7,11 +7,49 @@ import {
     studentInitials,
     studentName,
 } from '../../../entities/recruitment-request/index.js';
-import { getStudentPhotoUrl } from '../../../entities/student/index.js';
+import { useStudentPhotoUrl } from '../../../entities/student/index.js';
 import AvatarImage from '../../../shared/ui/AvatarImage/AvatarImage.jsx';
 import { ArrowIcon, CheckIcon, CrossIcon, MessageIcon } from './requestDetailIcons.jsx';
 
 const newResponsesText = (count) => (count === 1 ? '+1 новый' : `+${count} новых`);
+
+const VIEWED_RESPONSES_STORAGE_KEY = 'recruitmentViewedResponses';
+
+const responseKey = (response) => {
+    if (!response) return null;
+    if (response.id != null && String(response.id).trim() !== '') {
+        return `id:${String(response.id).trim()}`;
+    }
+    const studentId = response.studentId != null ? String(response.studentId).trim() : '';
+    if (studentId) {
+        return `student:${studentId}:${responseDateValue(response) || ''}`;
+    }
+    return null;
+};
+
+const readViewedResponses = () => {
+    try {
+        if (typeof window === 'undefined') return new Set();
+        const raw = window.localStorage.getItem(VIEWED_RESPONSES_STORAGE_KEY);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch {
+        return new Set();
+    }
+};
+
+const writeViewedResponses = (ids) => {
+    try {
+        if (typeof window === 'undefined') return;
+        window.localStorage.setItem(
+            VIEWED_RESPONSES_STORAGE_KEY,
+            JSON.stringify(Array.from(ids).slice(-500)),
+        );
+    } catch {
+        // localStorage может быть недоступен — тогда просмотр живёт до перезагрузки.
+    }
+};
 
 export const RequestActionsMenu = ({ draft, deleting, disabled = false, onDelete }) => {
     const [open, setOpen] = useState(false);
@@ -87,7 +125,7 @@ const ResponseCard = ({ response }) => {
     const studentId = response?.studentId;
     const hasStudentId = studentId != null && String(studentId).trim() !== '';
     const profilePath = hasStudentId ? `/profile/${encodeURIComponent(String(studentId))}` : null;
-    const photoSrc = getStudentPhotoUrl(response);
+    const photoSrc = useStudentPhotoUrl(response);
     const content = (
         <>
             <div className="studentSlide__media">
@@ -192,6 +230,7 @@ export const RequestStudentsPanel = ({
 }) => {
     const [index, setIndex] = useState(0);
     const [slideDirection, setSlideDirection] = useState(null);
+    const [viewedIds, setViewedIds] = useState(readViewedResponses);
     const count = responses.length;
 
     useEffect(() => {
@@ -200,9 +239,23 @@ export const RequestStudentsPanel = ({
 
     const safeIndex = count > 0 ? Math.min(index, count - 1) : 0;
     const active = count > 0 ? responses[safeIndex] : null;
-    const pendingCount = responses.filter(
-        (response) => String(response?.status || '').toUpperCase() === 'PENDING',
-    ).length;
+    const activeKey = responseKey(active);
+
+    useEffect(() => {
+        if (!responsesLoaded || !activeKey) return;
+        setViewedIds((current) => {
+            if (current.has(activeKey)) return current;
+            const next = new Set(current);
+            next.add(activeKey);
+            writeViewedResponses(next);
+            return next;
+        });
+    }, [activeKey, responsesLoaded]);
+
+    const pendingCount = responses.filter((response) => (
+        String(response?.status || '').toUpperCase() === 'PENDING'
+        && !viewedIds.has(responseKey(response))
+    )).length;
 
     let badge = null;
     if (responsesLoaded && pendingCount > 0) {

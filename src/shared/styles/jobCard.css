@@ -16,9 +16,18 @@
     box-sizing: border-box;
 }
 
+.job-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+}
+
 .job-card__title {
     margin: 0;
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 34px;
     color: #fff;
     font-family: 'StratosSemiLight', 'Inter', Arial, sans-serif;
@@ -29,6 +38,52 @@
     display: flex;
     align-items: center;
     overflow-wrap: anywhere;
+}
+
+.job-card__status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #b3b5b7;
+    font-family: 'Sansation', 'Inter', Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.job-card__status--pending {
+    border-color: rgba(255, 178, 83, 0.35);
+    background: rgba(255, 178, 83, 0.1);
+    color: #ffb253;
+}
+
+.job-card__status--accepted {
+    border-color: rgba(132, 255, 121, 0.35);
+    background: rgba(132, 255, 121, 0.1);
+    color: #84ff79;
+}
+
+.job-card__status--rejected {
+    border-color: rgba(255, 131, 128, 0.35);
+    background: rgba(255, 131, 128, 0.1);
+    color: #ff8380;
+}
+
+.job-card--responded {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background:
+        linear-gradient(0deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.28)),
+        linear-gradient(0deg, #2a2c2e, #2a2c2e);
+}
+
+.job-card--responded .job-card__title {
+    color: rgba(255, 255, 255, 0.82);
 }
 
 .job-card__info {
@@ -134,6 +189,11 @@
         padding: 24px 20px;
         border-radius: 20px;
         gap: 20px;
+    }
+
+    .job-card__head {
+        flex-wrap: wrap;
+        gap: 10px;
     }
 
     .job-card__title {

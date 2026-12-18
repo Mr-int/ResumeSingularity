@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import './studentsListCard.css';
-import { getStudentPhotoUrl } from '../../../../entities/student/index.js';
+import { useStudentPhotoUrl } from '../../../../entities/student/index.js';
 
 const PLACEHOLDER_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Ccircle fill='%23444' cx='100' cy='100' r='100'/%3E%3Ccircle fill='%23666' cx='100' cy='82' r='28'/%3E%3Cellipse fill='%23666' cx='100' cy='165' rx='45' ry='38'/%3E%3C/svg%3E";
 
 const StudentsListCard = ({ student }) => {
     const [showFullBio] = useState(false);
+    const photoUrl = useStudentPhotoUrl(student);
 
     if (!student) {
         return null;
@@ -14,7 +15,7 @@ const StudentsListCard = ({ student }) => {
 
     const getStudentImageUrl = (studentData) => {
         if (!studentData) return PLACEHOLDER_AVATAR;
-        return getStudentPhotoUrl(studentData) || PLACEHOLDER_AVATAR;
+        return photoUrl || PLACEHOLDER_AVATAR;
     };
 
     const handleStudentImageError = (event) => {
