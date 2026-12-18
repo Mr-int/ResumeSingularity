@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import BirthDatePicker from '../../../shared/ui/date-picker/BirthDatePicker.jsx';
 import { localDateString } from '../../../shared/lib/dates.js';
 import {
@@ -35,6 +36,13 @@ const CloseIcon = () => (
     </svg>
 );
 
+const SearchIcon = () => (
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+        <circle cx="9" cy="9" r="5.5" />
+        <path d="m13.2 13.2 3.8 3.8" />
+    </svg>
+);
+
 const CheckIcon = () => (
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m3 8 3.5 3.5L13 4.5" />
@@ -52,16 +60,92 @@ const MultiSelect = ({
 }) => {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
+    const [menuStyle, setMenuStyle] = useState(null);
     const rootRef = useRef(null);
+    const triggerRef = useRef(null);
+    const menuRef = useRef(null);
+
+    const closeMenu = useCallback((restoreFocus = false) => {
+        setOpen(false);
+        setQuery('');
+        if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
+    }, []);
+
+    useEffect(() => {
+        if (!open) {
+            setMenuStyle(null);
+            return undefined;
+        }
+
+        const updateMenuPosition = () => {
+            const trigger = triggerRef.current;
+            if (!trigger) return;
+            const rect = trigger.getBoundingClientRect();
+            const margin = 12;
+            const gap = 6;
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            const width = Math.min(Math.max(rect.width, 220), viewportWidth - margin * 2);
+            const left = Math.max(margin, Math.min(rect.left, viewportWidth - width - margin));
+            const spaceBelow = viewportHeight - rect.bottom - gap - margin;
+            const spaceAbove = rect.top - gap - margin;
+            const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
+            const available = Math.max(100, openUp ? spaceAbove : spaceBelow);
+            const maxHeight = Math.min(300, available);
+            const next = openUp
+                ? {
+                    left,
+                    width,
+                    maxHeight,
+                    bottom: Math.max(margin, viewportHeight - rect.top + gap),
+                }
+                : {
+                    left,
+                    width,
+                    maxHeight,
+                    top: Math.min(
+                        Math.max(margin, rect.bottom + gap),
+                        viewportHeight - margin - Math.min(140, maxHeight),
+                    ),
+                };
+            setMenuStyle((current) => {
+                if (!current) return next;
+                const keys = ['left', 'top', 'bottom', 'width', 'maxHeight'];
+                return keys.every((key) => current[key] === next[key]) ? current : next;
+            });
+        };
+
+        updateMenuPosition();
+        window.addEventListener('resize', updateMenuPosition);
+        window.addEventListener('scroll', updateMenuPosition, true);
+        return () => {
+            window.removeEventListener('resize', updateMenuPosition);
+            window.removeEventListener('scroll', updateMenuPosition, true);
+        };
+    }, [open]);
 
     useEffect(() => {
         if (!open) return undefined;
+
         const handlePointerDown = (event) => {
-            if (!rootRef.current?.contains(event.target)) setOpen(false);
+            const target = event.target;
+            if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+            closeMenu();
         };
-        document.addEventListener('pointerdown', handlePointerDown);
-        return () => document.removeEventListener('pointerdown', handlePointerDown);
-    }, [open]);
+        const handleKeyDown = (event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeMenu(true);
+        };
+
+        document.addEventListener('pointerdown', handlePointerDown, true);
+        document.addEventListener('keydown', handleKeyDown, true);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown, true);
+            document.removeEventListener('keydown', handleKeyDown, true);
+        };
+    }, [open, closeMenu]);
 
     const normalizedOptions = useMemo(() => (
         (Array.isArray(options) ? options : [])
@@ -106,25 +190,21 @@ const MultiSelect = ({
     };
 
     return (
-        <div
-            className="requestsPage__filterField"
-            ref={rootRef}
-            onKeyDown={(event) => {
-                if (event.key === 'Escape' && open) {
-                    event.stopPropagation();
-                    setOpen(false);
-                }
-            }}
-        >
+        <div className="requestsPage__filterField" ref={rootRef}>
             <span className="requestsPage__filterLabel" id={`${id}-label`}>{label}</span>
             <button
+                ref={triggerRef}
                 type="button"
                 id={id}
                 className={`requestsPage__multiTrigger${open ? ' is-open' : ''}${displayValue ? ' has-value' : ''}`}
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-labelledby={`${id}-label ${id}-value`}
-                onClick={() => setOpen((current) => !current)}
+                aria-controls={open ? `${id}-menu` : undefined}
+                onClick={() => {
+                    if (open) closeMenu();
+                    else setOpen(true);
+                }}
             >
                 <span
                     id={`${id}-value`}
@@ -136,17 +216,27 @@ const MultiSelect = ({
                 <span className="requestsPage__multiChevron" aria-hidden="true"><ChevronIcon /></span>
             </button>
 
-            {open ? (
-                <div className="requestsPage__multiMenu">
-                    <input
-                        type="search"
-                        className="requestsPage__multiSearch"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder={searchPlaceholder}
-                        aria-label={`Поиск: ${label}`}
-                        autoFocus
-                    />
+            {open && menuStyle ? createPortal(
+                <div
+                    ref={menuRef}
+                    id={`${id}-menu`}
+                    className="requestsPage__multiMenu"
+                    style={menuStyle}
+                >
+                    <div className="requestsPage__multiSearchWrap">
+                        <span className="requestsPage__multiSearchIcon" aria-hidden="true">
+                            <SearchIcon />
+                        </span>
+                        <input
+                            type="search"
+                            className="requestsPage__multiSearch"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={searchPlaceholder}
+                            aria-label={`Поиск: ${label}`}
+                            autoFocus
+                        />
+                    </div>
                     <div
                         className="requestsPage__multiList"
                         role="listbox"
@@ -174,7 +264,8 @@ const MultiSelect = ({
                             <p className="requestsPage__multiEmpty">Ничего не найдено</p>
                         )}
                     </div>
-                </div>
+                </div>,
+                rootRef.current?.closest('.requestsPage') || document.body,
             ) : null}
         </div>
     );
@@ -316,25 +407,41 @@ const RequestFilterPanel = ({
             const anchor = anchorRef?.current;
             if (!anchor) return;
             const rect = anchor.getBoundingClientRect();
-            const width = Math.min(760, Math.max(320, window.innerWidth - 32));
-            const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
-            const preferredHeight = Math.min(620, Math.max(280, window.innerHeight - 32));
+            const margin = 16;
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            const header = document.querySelector('.studentCreatorHeader');
+            const topBoundary = Math.max(margin, (header?.getBoundingClientRect().bottom || 0) + 12);
+            const width = Math.min(760, Math.max(320, viewportWidth - margin * 2));
+            const left = Math.max(margin, Math.min(rect.right - width, viewportWidth - width - margin));
+            const availableHeight = Math.max(180, viewportHeight - topBoundary - margin);
+            const preferredHeight = Math.min(620, availableHeight);
             const belowTop = rect.bottom + 8;
-            const spaceBelow = window.innerHeight - belowTop - 16;
+            const spaceBelow = viewportHeight - belowTop - margin;
             const top = spaceBelow < Math.min(420, preferredHeight)
-                ? Math.max(16, window.innerHeight - preferredHeight - 16)
-                : belowTop;
-            const maxHeight = Math.min(preferredHeight, window.innerHeight - top - 16);
+                ? Math.max(topBoundary, viewportHeight - preferredHeight - margin)
+                : Math.max(topBoundary, belowTop);
+            const maxHeight = Math.max(180, Math.min(preferredHeight, viewportHeight - top - margin));
             setPosition({ left, top, width, maxHeight });
         };
         updatePosition();
         window.addEventListener('resize', updatePosition);
-        window.addEventListener('scroll', updatePosition, true);
-        return () => {
-            window.removeEventListener('resize', updatePosition);
-            window.removeEventListener('scroll', updatePosition, true);
-        };
+        return () => window.removeEventListener('resize', updatePosition);
     }, [anchorRef]);
+
+    // Пока открыта панель, фон не прокручивается: иначе popover и меню «уезжают».
+    useEffect(() => {
+        const body = document.body;
+        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        const previousOverflow = body.style.overflow;
+        const previousPaddingRight = body.style.paddingRight;
+        body.style.overflow = 'hidden';
+        if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+        return () => {
+            body.style.overflow = previousOverflow;
+            body.style.paddingRight = previousPaddingRight;
+        };
+    }, []);
 
     useEffect(() => {
         panelRef.current?.focus({ preventScroll: true });

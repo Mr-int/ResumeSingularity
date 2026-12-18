@@ -95,7 +95,7 @@ const CreateRecruitmentRequestPage = () => {
 
     /**
      * Локальная страховка на время заполнения. Серверный черновик создаётся
-     * отдельно по кнопке «В черновик».
+     * отдельно по кнопке «Сохранить в черновик».
      */
     async function persistDraft(sourceForm) {
         writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, savedDraftIdRef.current);
@@ -305,7 +305,7 @@ const CreateRecruitmentRequestPage = () => {
                                     className="requestForm__primaryAction"
                                     disabled={saving}
                                 >
-                                    {saving ? 'Сохранение…' : 'Создать заявку'}
+                                    {saving ? 'Сохранение…' : 'Опубликовать'}
                                 </button>
                                 <button
                                     type="button"
@@ -313,7 +313,7 @@ const CreateRecruitmentRequestPage = () => {
                                     disabled={saving}
                                     onClick={handleDraft}
                                 >
-                                    В черновик
+                                    Сохранить в черновик
                                 </button>
                             </>
                         )}

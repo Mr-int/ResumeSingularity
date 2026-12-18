@@ -589,10 +589,10 @@ const RecruitmentRequestPage = () => {
                                 actions={draft ? (
                                     <>
                                         <button type="button" className="requestForm__primaryAction" disabled={saving} onClick={handlePublish}>
-                                            {saving ? 'Сохранение…' : 'Создать заявку'}
+                                            {saving ? 'Сохранение…' : 'Опубликовать'}
                                         </button>
                                         <button type="button" className="requestForm__draftAction" disabled={saving} onClick={handleSave}>
-                                            В черновик
+                                            Сохранить в черновик
                                         </button>
                                     </>
                                 ) : (
