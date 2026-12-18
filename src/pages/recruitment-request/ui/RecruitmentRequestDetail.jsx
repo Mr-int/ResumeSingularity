@@ -86,12 +86,14 @@ const RecruitmentRequestDetail = ({
         .join('\n');
 
     const canManageActive = canManage && !legacyArchived;
+    const isClosed = effectiveStatus === 'CLOSED';
     const showEdit = canManageActive && !draft && canEditRequest;
     const showPublish = canManageActive && draft;
     const showClose = canManageActive && open;
-    const showMenu = canManageActive;
+    const showDirectDelete = canManageActive && isClosed;
+    const showMenu = canManageActive && !isClosed;
     const showStudentApply = isStudent && cardReady && responsesLoaded && cardId && !ownResponse;
-    const showActions = showEdit || showPublish || showClose || showMenu || showStudentApply;
+    const showActions = showEdit || showPublish || showClose || showDirectDelete || showMenu || showStudentApply;
     const showResponsesPanel = canManage;
     const showOwnPanel = isStudent;
 
@@ -190,6 +192,16 @@ const RecruitmentRequestDetail = ({
                                 onClick={onClose}
                             >
                                 Закрыть заявку
+                            </button>
+                        ) : null}
+                        {showDirectDelete ? (
+                            <button
+                                type="button"
+                                className="requestDetail__action requestDetail__action--danger"
+                                disabled={saving || deleting}
+                                onClick={onDelete}
+                            >
+                                {deleting ? 'Удаление…' : 'Удалить заявку'}
                             </button>
                         ) : null}
                         {showStudentApply ? (

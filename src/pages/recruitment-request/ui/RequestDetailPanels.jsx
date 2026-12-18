@@ -191,6 +191,7 @@ export const RequestStudentsPanel = ({
     onDecision,
 }) => {
     const [index, setIndex] = useState(0);
+    const [slideDirection, setSlideDirection] = useState(null);
     const count = responses.length;
 
     useEffect(() => {
@@ -226,7 +227,10 @@ export const RequestStudentsPanel = ({
                         className={`studentsPanel__arrow${safeIndex <= 0 ? ' studentsPanel__arrow--inactive' : ''}`}
                         aria-label="Предыдущий студент"
                         disabled={safeIndex <= 0}
-                        onClick={() => setIndex(Math.max(0, safeIndex - 1))}
+                        onClick={() => {
+                            setSlideDirection('prev');
+                            setIndex(Math.max(0, safeIndex - 1));
+                        }}
                     >
                         <ArrowIcon direction="prev" />
                     </button>
@@ -247,12 +251,20 @@ export const RequestStudentsPanel = ({
                             </div>
                         )
                     ) : count === 0 ? (
-                        <div className="studentsPanel__placeholder">
-                            <p>Пока нет откликов</p>
+                        <div className="studentsPanel__placeholder studentsPanel__placeholder--empty">
+                            <p>Откликов нет</p>
                         </div>
                     ) : active ? (
                         <>
-                            <ResponseCard response={active} />
+                            <div className={`studentsPanel__deck${count > 1 ? ' studentsPanel__deck--stacked' : ''}`}>
+                                {count > 1 ? <span className="studentsPanel__deckBack" aria-hidden="true" /> : null}
+                                <div
+                                    key={safeIndex}
+                                    className={`studentsPanel__deckCard${slideDirection ? ` studentsPanel__deckCard--${slideDirection}` : ''}`}
+                                >
+                                    <ResponseCard response={active} />
+                                </div>
+                            </div>
                             {count > 1 ? (
                                 <span className="studentsPanel__counter" aria-live="polite">
                                     {safeIndex + 1} / {count}
@@ -268,7 +280,10 @@ export const RequestStudentsPanel = ({
                         className={`studentsPanel__arrow studentsPanel__arrow--next${safeIndex >= count - 1 ? ' studentsPanel__arrow--inactive' : ''}`}
                         aria-label="Следующий студент"
                         disabled={safeIndex >= count - 1}
-                        onClick={() => setIndex(Math.min(count - 1, safeIndex + 1))}
+                        onClick={() => {
+                            setSlideDirection('next');
+                            setIndex(Math.min(count - 1, safeIndex + 1));
+                        }}
                     >
                         <ArrowIcon direction="next" />
                     </button>
