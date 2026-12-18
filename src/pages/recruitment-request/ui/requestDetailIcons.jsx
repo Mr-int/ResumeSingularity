@@ -1,6 +1,10 @@
 export const ArrowIcon = ({ direction = 'prev' }) => (
-    <svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={direction === 'prev' ? 'M7 1L1 7l6 6' : 'M1 1l6 6-6 6'} />
+    <svg
+        className={`studentsPanel__arrowIcon studentsPanel__arrowIcon--${direction}`}
+        viewBox="0 0 13 9"
+        aria-hidden="true"
+    >
+        <path d="M1 1 L6.5 7.5 L12 1" />
     </svg>
 );
 
