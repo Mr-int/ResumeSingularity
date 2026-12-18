@@ -874,7 +874,6 @@ const RecruiterRequestsPage = () => {
 
             {tab === 'requests' && filterPanelOpen ? (
                 <RequestFilterPanel
-                    anchorRef={filterButtonRef}
                     status={statusFilter}
                     filters={activeFilters}
                     cities={cities}

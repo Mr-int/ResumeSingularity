@@ -1093,12 +1093,9 @@ button.requestsPage__responsesLink:hover {
     outline-offset: 2px;
 }
 
+/* Временно скрыт до доработки фильтра «Новые отклики». */
 .requestsPage__quickRow {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px 14px;
-    margin-top: 14px;
+    display: none;
 }
 
 .requestsPage__quickLabel {
@@ -1191,16 +1188,18 @@ button.requestsPage__responsesLink:hover {
     position: fixed;
     inset: 0;
     z-index: 1090;
-    background: transparent;
+    background: rgba(0, 0, 0, 0.5);
 }
 
 .requestsPage__filterPanel {
     position: fixed;
     z-index: 1100;
-    left: var(--panel-left, 16px);
-    top: var(--panel-top, 80px);
-    width: var(--panel-width, 760px);
-    max-height: var(--panel-max-height, calc(100vh - 96px));
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(760px, calc(100vw - 32px));
+    max-height: min(720px, calc(100vh - 32px));
+    max-height: min(720px, calc(100dvh - 32px));
     margin: 0;
     padding: 0;
     display: flex;
@@ -1261,12 +1260,11 @@ button.requestsPage__responsesLink:hover {
 
 .requestsPage__filterBody {
     flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 18px;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     min-height: 0;
-    padding: 4px 24px 22px;
+    padding: 4px 24px 20px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -1290,8 +1288,42 @@ button.requestsPage__responsesLink:hover {
     background: var(--ds-neutral-650);
 }
 
+.requestsPage__filterSection {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.requestsPage__filterSection + .requestsPage__filterSection {
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.requestsPage__filterSectionTitle {
+    margin: 0;
+    color: var(--ds-text-placeholder);
+    font: var(--ds-font-body);
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.requestsPage__filterFields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
 .requestsPage__filterField {
-    position: relative;
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 20px;
+    min-width: 0;
+}
+
+.requestsPage__filterControl {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -1299,6 +1331,7 @@ button.requestsPage__responsesLink:hover {
 }
 
 .requestsPage__filterLabel {
+    padding-top: 12px;
     color: var(--ds-text-secondary);
     font: var(--ds-font-body);
     font-size: 13px;
@@ -1978,6 +2011,7 @@ button.requestsPage__responsesLink:hover {
         max-width: none;
         max-height: 88vh;
         max-height: 88dvh;
+        transform: none;
         border-left: 0;
         border-right: 0;
         border-bottom: 0;
@@ -1999,9 +2033,21 @@ button.requestsPage__responsesLink:hover {
     }
 
     .requestsPage__filterBody {
-        grid-template-columns: 1fr;
-        gap: 14px;
+        gap: 16px;
         padding: 4px 18px 18px;
+    }
+
+    .requestsPage__filterFields {
+        gap: 12px;
+    }
+
+    .requestsPage__filterField {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+
+    .requestsPage__filterLabel {
+        padding-top: 0;
     }
 
     .requestsPage__filterFoot {
