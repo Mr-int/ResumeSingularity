@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { formatResponseDate, requestStatusMeta, responseDateValue, responseStatusMeta, studentInitials, studentName } from '../../../entities/recruitment-request/index.js';
+import { getStudentPhotoUrl } from '../../../entities/student/index.js';
+import AvatarImage from '../../../shared/ui/AvatarImage/AvatarImage.jsx';
 
 const RESPONSE_STATUS_TONE = {
     ACCEPTED: 'success',
@@ -61,6 +63,7 @@ const ResponsesList = ({
             <tbody role="rowgroup">
                 {responses.map((response) => {
                     const name = studentName(response);
+                    const photoSrc = getStudentPhotoUrl(response);
                     const normalizedStatus = String(response?.status || '').toUpperCase();
                     const status = responseStatusMeta(response?.status);
                     const statusTone = RESPONSE_STATUS_TONE[normalizedStatus] || 'warning';
@@ -89,9 +92,16 @@ const ResponsesList = ({
                         >
                             <td role="cell" className="requestsList__studentCell">
                                 <div className="requestsList__student">
-                                    <span className="requestsList__avatar" aria-hidden="true">
-                                        {studentInitials(response)}
-                                    </span>
+                                    <AvatarImage
+                                        className="requestsList__avatar"
+                                        src={photoSrc}
+                                        alt=""
+                                        fallback={(
+                                            <span className="requestsList__avatar" aria-hidden="true">
+                                                {studentInitials(response)}
+                                            </span>
+                                        )}
+                                    />
                                     <div>
                                         {studentIdText ? (
                                             <Link className="requestsList__titleLink" to={`/profile/${studentIdText}`}>

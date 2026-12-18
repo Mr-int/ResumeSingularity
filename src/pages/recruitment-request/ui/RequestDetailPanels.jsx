@@ -7,6 +7,8 @@ import {
     studentInitials,
     studentName,
 } from '../../../entities/recruitment-request/index.js';
+import { getStudentPhotoUrl } from '../../../entities/student/index.js';
+import AvatarImage from '../../../shared/ui/AvatarImage/AvatarImage.jsx';
 import { ArrowIcon, CheckIcon, CrossIcon, MessageIcon } from './requestDetailIcons.jsx';
 
 const newResponsesText = (count) => (count === 1 ? '+1 новый' : `+${count} новых`);
@@ -80,7 +82,52 @@ const MessagesLink = ({ pendingCount = 0 }) => (
     </Link>
 );
 
-const ResponseCard = ({
+const ResponseCard = ({ response }) => {
+    const name = studentName(response);
+    const studentId = response?.studentId;
+    const hasStudentId = studentId != null && String(studentId).trim() !== '';
+    const profilePath = hasStudentId ? `/profile/${encodeURIComponent(String(studentId))}` : null;
+    const photoSrc = getStudentPhotoUrl(response);
+    const content = (
+        <>
+            <div className="studentSlide__media">
+                <AvatarImage
+                    className="studentSlide__photo"
+                    src={photoSrc}
+                    alt=""
+                    fallback={(
+                        <span className="studentSlide__initials" aria-hidden="true">
+                            {studentInitials(response)}
+                        </span>
+                    )}
+                />
+            </div>
+            <div className="studentSlide__info">
+                <span className="studentSlide__name">{name}</span>
+                <span className="studentSlide__speciality">
+                    {response?.speciality || response?.specialityName || 'Специальность не указана'}
+                </span>
+            </div>
+        </>
+    );
+
+    if (profilePath) {
+        return (
+            <Link
+                className="studentSlide studentSlide--link"
+                to={profilePath}
+                aria-label={`Открыть резюме: ${name}`}
+                title="Открыть резюме"
+            >
+                {content}
+            </Link>
+        );
+    }
+
+    return <article className="studentSlide" aria-label={`Отклик: ${name}`}>{content}</article>;
+};
+
+const ResponseDecision = ({
     response,
     canReview,
     needed,
@@ -88,87 +135,45 @@ const ResponseCard = ({
     busyResponseId,
     onDecision,
 }) => {
-    const status = responseStatusMeta(response?.status);
-    const name = studentName(response);
-    const studentId = response?.studentId;
-    const hasStudentId = studentId != null && String(studentId).trim() !== '';
-    const profilePath = hasStudentId ? `/profile/${encodeURIComponent(String(studentId))}` : null;
-    const dateValue = responseDateValue(response);
-    const dateText = formatResponseDate(dateValue);
-    const responseStatus = String(response?.status || '').toUpperCase();
-    const busy = busyResponseId === String(response?.id);
+    if (!response) return null;
+    const responseStatus = String(response.status || '').toUpperCase();
+    if (responseStatus !== 'PENDING' || !canReview) return null;
+
+    const busy = busyResponseId === String(response.id);
     const placesFilled = needed > 0 && acceptedResponses >= needed;
-    const canDecide = responseStatus === 'PENDING' && canReview;
 
     return (
-        <div className="studentsPanel__slide">
-            <article className="studentSlide" aria-label={`Отклик: ${name}`}>
-                <div className="studentSlide__media">
-                    <span className="studentSlide__initials" aria-hidden="true">
-                        {studentInitials(response)}
-                    </span>
-                </div>
-                <div className="studentSlide__info">
-                    {profilePath ? (
-                        <Link className="studentSlide__name" to={profilePath}>{name}</Link>
-                    ) : (
-                        <span className="studentSlide__name">{name}</span>
-                    )}
-                    <span className="studentSlide__speciality">
-                        {response?.speciality || response?.specialityName || 'Специальность не указана'}
-                    </span>
-                </div>
-            </article>
-
-            <div className="studentSlide__footer">
-                <div className="studentSlide__meta">
-                    <span className={`studentSlide__status studentSlide__status--${status.tone}`}>
-                        {status.label}
-                    </span>
-                    {dateText ? (
-                        <time className="studentSlide__date" dateTime={dateValue ? String(dateValue) : undefined}>
-                            {dateText}
-                        </time>
-                    ) : null}
-                </div>
-                {canDecide ? (
-                    <div className="studentSlide__actions">
-                        <button
-                            type="button"
-                            className="studentSlide__action studentSlide__action--accept"
-                            aria-label="Принять отклик"
-                            title={placesFilled ? 'Все места заняты' : 'Принять'}
-                            disabled={busyResponseId != null || placesFilled}
-                            onClick={() => onDecision?.(response, true)}
-                        >
-                            {busy ? '…' : (
-                                <>
-                                    <CheckIcon />
-                                    <span>Принять</span>
-                                </>
-                            )}
-                        </button>
-                        <button
-                            type="button"
-                            className="studentSlide__action studentSlide__action--reject"
-                            aria-label="Отклонить отклик"
-                            title="Отклонить"
-                            disabled={busyResponseId != null}
-                            onClick={() => onDecision?.(response, false)}
-                        >
-                            {busy ? '…' : (
-                                <>
-                                    <CrossIcon />
-                                    <span>Отклонить</span>
-                                </>
-                            )}
-                        </button>
-                    </div>
-                ) : null}
-                {profilePath ? (
-                    <Link className="studentSlide__resume" to={profilePath}>Открыть резюме</Link>
-                ) : null}
-            </div>
+        <div className="studentsPanel__decision">
+            <button
+                type="button"
+                className="studentsPanel__decisionBtn studentsPanel__decisionBtn--accept"
+                aria-label="Принять отклик"
+                title={placesFilled ? 'Все места заняты' : 'Принять'}
+                disabled={busyResponseId != null || placesFilled}
+                onClick={() => onDecision?.(response, true)}
+            >
+                {busy ? '…' : (
+                    <>
+                        <CheckIcon />
+                        <span>Принять</span>
+                    </>
+                )}
+            </button>
+            <button
+                type="button"
+                className="studentsPanel__decisionBtn studentsPanel__decisionBtn--reject"
+                aria-label="Отклонить отклик"
+                title="Отклонить"
+                disabled={busyResponseId != null}
+                onClick={() => onDecision?.(response, false)}
+            >
+                {busy ? '…' : (
+                    <>
+                        <CrossIcon />
+                        <span>Отклонить</span>
+                    </>
+                )}
+            </button>
         </div>
     );
 };
@@ -247,14 +252,7 @@ export const RequestStudentsPanel = ({
                         </div>
                     ) : active ? (
                         <>
-                            <ResponseCard
-                                response={active}
-                                canReview={canReview}
-                                needed={needed}
-                                acceptedResponses={acceptedResponses}
-                                busyResponseId={busyResponseId}
-                                onDecision={onDecision}
-                            />
+                            <ResponseCard response={active} />
                             {count > 1 ? (
                                 <span className="studentsPanel__counter" aria-live="polite">
                                     {safeIndex + 1} / {count}
@@ -276,6 +274,15 @@ export const RequestStudentsPanel = ({
                     </button>
                 ) : null}
             </div>
+
+            <ResponseDecision
+                response={active}
+                canReview={canReview}
+                needed={needed}
+                acceptedResponses={acceptedResponses}
+                busyResponseId={busyResponseId}
+                onDecision={onDecision}
+            />
 
             <MessagesLink pendingCount={responsesLoaded ? pendingCount : 0} />
         </aside>

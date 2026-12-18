@@ -841,6 +841,8 @@ button.requestsPage__responsesLink:hover {
     place-items: center;
     font: var(--ds-font-body);
     font-weight: 500;
+    object-fit: cover;
+    overflow: hidden;
 }
 
 .requestsPage .requestsList__titleLink,

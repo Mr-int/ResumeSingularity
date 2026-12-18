@@ -2,9 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Header } from '../../../widgets/app-header/index.js';
 import { StudentProfileResume } from '../../../widgets/student-resume/index.js';
-import { getEducationDetailsByStudentId, getExperienceDetailsByStudentId, getPortfolioByStudentId, getStudentById } from '../../../entities/student/index.js';
-import { getImageUrl } from '../../../shared/api/imageUrl.js';
-import { hasStudentProfilePhoto } from '../../../entities/student/index.js';
+import { getEducationDetailsByStudentId, getExperienceDetailsByStudentId, getPortfolioByStudentId, getStudentById, getStudentPhotoUrl } from '../../../entities/student/index.js';
 import '../../../shared/styles/accountPage.css';
 
 const specialtyLabel = (student) => {
@@ -38,9 +36,6 @@ const Resume = () => {
             try {
                 const studentData = await getStudentById(id);
                 if (!studentData?.id) {
-                    throw new Error('Студент не найден');
-                }
-                if (!hasStudentProfilePhoto(studentData)) {
                     throw new Error('Студент не найден');
                 }
                 if (cancelled) return;
@@ -106,9 +101,7 @@ const Resume = () => {
         };
     }, [id]);
 
-    const avatarUrl = student && hasStudentProfilePhoto(student)
-        ? getImageUrl(student.imagePath || student.image || student.photo || student.avatar)
-        : null;
+    const avatarUrl = getStudentPhotoUrl(student);
 
     return (
         <>

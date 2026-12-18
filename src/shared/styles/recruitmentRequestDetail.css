@@ -558,15 +558,6 @@
 }
 
 /* Карточка студента в слайдере */
-.studentsPanel__slide {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    width: 232px;
-    max-width: 100%;
-}
-
 .studentSlide {
     box-sizing: border-box;
     display: flex;
@@ -579,6 +570,24 @@
     border-radius: 28.17px;
     background-color: #403B3E;
     overflow: hidden;
+    text-decoration: none;
+}
+
+.studentSlide--link {
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.studentSlide--link:hover {
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.studentSlide--link:hover .studentSlide__name {
+    text-decoration: underline;
+}
+
+.studentSlide--link:active {
+    transform: scale(0.99);
 }
 
 .studentSlide__media {
@@ -591,6 +600,13 @@
     border-radius: 20px;
     background-color: #FFFFFF;
     overflow: hidden;
+}
+
+.studentSlide__photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .studentSlide__initials {
@@ -624,14 +640,9 @@
     font-size: 23.48px;
     line-height: 1.12;
     letter-spacing: 0;
-    text-decoration: none;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-}
-
-a.studentSlide__name:hover {
-    text-decoration: underline;
 }
 
 .studentSlide__speciality {
@@ -648,15 +659,7 @@ a.studentSlide__name:hover {
     -webkit-line-clamp: 2;
 }
 
-.studentSlide__footer {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-}
-
-.studentSlide__meta {
+.studentsPanel__decision {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -664,53 +667,7 @@ a.studentSlide__name:hover {
     gap: 8px;
 }
 
-.studentSlide__status {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-    padding: 0 10px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
-    background-color: rgba(255, 255, 255, 0.06);
-    color: #B3B5B7;
-    font-size: 11px;
-    line-height: 1;
-    box-sizing: border-box;
-}
-
-.studentSlide__status--pending {
-    border-color: rgba(255, 178, 83, 0.35);
-    background-color: rgba(255, 178, 83, 0.1);
-    color: #FFB253;
-}
-
-.studentSlide__status--accepted {
-    border-color: rgba(132, 255, 121, 0.35);
-    background-color: rgba(132, 255, 121, 0.1);
-    color: #84FF79;
-}
-
-.studentSlide__status--rejected {
-    border-color: rgba(255, 131, 128, 0.35);
-    background-color: rgba(255, 131, 128, 0.1);
-    color: #FF8380;
-}
-
-.studentSlide__date {
-    color: rgba(255, 255, 255, 0.5);
-    font-size: 11px;
-    line-height: 1.25;
-}
-
-.studentSlide__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-}
-
-.studentSlide__action {
+.studentsPanel__decisionBtn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -728,7 +685,7 @@ a.studentSlide__name:hover {
     transition: background-color 0.18s ease, opacity 0.18s ease;
 }
 
-.studentSlide__action svg {
+.studentsPanel__decisionBtn svg {
     width: 14px;
     height: 14px;
     fill: none;
@@ -738,39 +695,27 @@ a.studentSlide__name:hover {
     stroke-linejoin: round;
 }
 
-.studentSlide__action--accept {
+.studentsPanel__decisionBtn--accept {
     background-color: #FFFFFF;
     color: #2F2F2F;
 }
 
-.studentSlide__action--accept:hover:not(:disabled) {
+.studentsPanel__decisionBtn--accept:hover:not(:disabled) {
     background-color: #F0F0F0;
 }
 
-.studentSlide__action--reject {
+.studentsPanel__decisionBtn--reject {
     background-color: rgba(233, 90, 87, 0.16);
     color: #E95A57;
 }
 
-.studentSlide__action--reject:hover:not(:disabled) {
+.studentsPanel__decisionBtn--reject:hover:not(:disabled) {
     background-color: rgba(233, 90, 87, 0.26);
 }
 
-.studentSlide__action:disabled {
+.studentsPanel__decisionBtn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-}
-
-.studentSlide__resume {
-    color: #B3B5B7;
-    font-size: 12px;
-    line-height: 1.3;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.studentSlide__resume:hover {
-    color: #FFFFFF;
 }
 
 .studentResponseCard {
@@ -1042,9 +987,8 @@ a.studentResponseCard__name:hover {
 .studentResponseCard__action:focus-visible,
 .studentResponseCard__name:focus-visible,
 .studentResponseCard__resume:focus-visible,
-.studentSlide__action:focus-visible,
-.studentSlide__name:focus-visible,
-.studentSlide__resume:focus-visible {
+.studentSlide:focus-visible,
+.studentsPanel__decisionBtn:focus-visible {
     outline: 2px solid #5EE7DF;
     outline-offset: 2px;
 }
@@ -1155,7 +1099,8 @@ a.studentResponseCard__name:hover {
     .requestDetail__menuTrigger,
     .studentsPanel__arrow,
     .studentResponseCard__action,
-    .studentSlide__action,
+    .studentSlide--link,
+    .studentsPanel__decisionBtn,
     .studentsPanel__messages {
         transition: none;
     }

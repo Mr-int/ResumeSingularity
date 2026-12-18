@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Header } from '../../../widgets/app-header/index.js';
 import { getProject } from '../../../entities/project/index.js';
-import { getImageUrl } from '../../../shared/api/imageUrl.js';
-import { courseUiLabel } from '../../../entities/student/index.js';
+import { courseUiLabel, getStudentPhotoUrl } from '../../../entities/student/index.js';
 import { projectImageSrc, sortedImages } from '../../../entities/project/index.js';
 import '../../../shared/styles/catalog.css';
 
@@ -21,13 +20,7 @@ const chipList = (value) =>
         .map(labelOfItem)
         .filter(Boolean);
 
-const personPhoto = (person) => {
-    if (!person) return null;
-    if (person.photoUrl) return String(person.photoUrl);
-    if (person.imageUrl) return String(person.imageUrl);
-    if (person.imagePath) return getImageUrl(person.imagePath);
-    return null;
-};
+const personPhoto = (person) => getStudentPhotoUrl(person);
 
 /** В ответе проекта у участника подтверждён только id — выдумывать studentId не нужно. */
 const personProfilePath = (person) => {
