@@ -148,7 +148,7 @@ const RecruiterRequestsPage = () => {
     const [closingId, setClosingId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
-    const [highlightRequestId, setHighlightRequestId] = useState(null);
+    const [highlightTarget, setHighlightTarget] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const commitUrlState = useCallback((patch = {}, { resetPage = false, replace = false } = {}) => {
@@ -288,17 +288,31 @@ const RecruiterRequestsPage = () => {
         const state = location.state;
         if (!state) return;
         if (state.notice) setNotice(state.notice);
-        if (state.highlightRequestId != null && String(state.highlightRequestId).trim() !== '') {
-            setHighlightRequestId(String(state.highlightRequestId));
+        if (
+            (state.highlightRequestId != null && String(state.highlightRequestId).trim() !== '')
+            || (state.highlightTitle && String(state.highlightTitle).trim() !== '')
+        ) {
+            setHighlightTarget({
+                id: state.highlightRequestId != null && String(state.highlightRequestId).trim() !== ''
+                    ? String(state.highlightRequestId)
+                    : null,
+                title: state.highlightTitle ? String(state.highlightTitle) : '',
+            });
         }
         navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     }, [location.pathname, location.search, location.state, navigate]);
 
     useEffect(() => {
-        if (!highlightRequestId) return undefined;
-        const timer = window.setTimeout(() => setHighlightRequestId(null), 2600);
+        if (!highlightTarget || listLoading || tab !== 'requests') return undefined;
+        const hasTarget = pageRequests.some((request) => (
+            highlightTarget.id
+                ? String(request.id) === highlightTarget.id
+                : requestTitle(request, specialities) === highlightTarget.title
+        ));
+        if (!hasTarget) return undefined;
+        const timer = window.setTimeout(() => setHighlightTarget(null), 3200);
         return () => window.clearTimeout(timer);
-    }, [highlightRequestId]);
+    }, [highlightTarget, listLoading, tab, pageRequests, specialities]);
 
     useEffect(() => {
         setFilterPanelOpen(false);
@@ -778,7 +792,11 @@ const RecruiterRequestsPage = () => {
                                             onDeleteRequest={handleDeleteRequest}
                                             closing={closingId === String(request.id)}
                                             deleting={deletingId === String(request.id)}
-                                            highlighted={highlightRequestId === String(request.id)}
+                                            highlighted={Boolean(highlightTarget && (
+                                                highlightTarget.id
+                                                    ? String(request.id) === highlightTarget.id
+                                                    : requestTitle(request, specialities) === highlightTarget.title
+                                            ))}
                                         />
                                     ))}
                                 </div>

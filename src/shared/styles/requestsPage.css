@@ -470,7 +470,7 @@
 }
 
 .requestsPage__card--highlight {
-    animation: requestsPageCardHighlight 2.5s ease-out;
+    animation: requestsPageCardHighlight 3s ease-out;
 }
 
 @keyframes requestsPageCardHighlight {

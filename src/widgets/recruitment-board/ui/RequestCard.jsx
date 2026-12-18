@@ -128,6 +128,7 @@ const RequestCard = ({
     highlighted = false,
 }) => {
     const navigate = useNavigate();
+    const cardRef = useRef(null);
     const status = requestStatusMeta(request?.status);
     const title = requestTitle(request, specialities);
     const responsesKnown = responsesState === 'ok';
@@ -135,10 +136,16 @@ const RequestCard = ({
     const responsesSkipped = responsesState === 'skipped';
     const requestUrl = `/recruitment-requests/${encodeURIComponent(String(request?.id ?? ''))}`;
 
+    useEffect(() => {
+        if (!highlighted) return;
+        cardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    }, [highlighted]);
+
     const openRequest = () => navigate(requestUrl);
 
     return (
         <article
+            ref={cardRef}
             className={`requestsPage__card${highlighted ? ' requestsPage__card--highlight' : ''}`}
             data-status={request?.status || ''}
             role="link"

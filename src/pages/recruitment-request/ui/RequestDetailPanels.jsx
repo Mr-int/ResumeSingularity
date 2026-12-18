@@ -11,6 +11,13 @@ import { ArrowIcon, CheckIcon, CrossIcon, MessageIcon } from './requestDetailIco
 
 const newResponsesText = (count) => (count === 1 ? '+1 новый' : `+${count} новых`);
 
+const EmptyResponsesIcon = () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9Z" />
+        <path d="M4 13.5h4l1.5 2h5l1.5-2h4" />
+    </svg>
+);
+
 const VIEWED_RESPONSES_STORAGE_KEY = 'recruitmentViewedResponses';
 
 const responseKey = (response) => {
@@ -332,7 +339,17 @@ export const RequestStudentsPanel = ({
                         )
                     ) : count === 0 ? (
                         <div className="studentsPanel__placeholder studentsPanel__placeholder--empty">
-                            <p>{allCount > 0 ? 'Новых откликов нет' : 'Откликов нет'}</p>
+                            <span className="studentsPanel__emptyIcon" aria-hidden="true">
+                                <EmptyResponsesIcon />
+                            </span>
+                            <p className="studentsPanel__emptyTitle">
+                                {allCount > 0 ? 'Новых откликов нет' : 'Откликов нет'}
+                            </p>
+                            <p className="studentsPanel__emptyText">
+                                {allCount > 0
+                                    ? 'Все отклики уже рассмотрены и остались в разделе «Отклики».'
+                                    : 'Когда студенты откликнутся, их карточки появятся здесь.'}
+                            </p>
                         </div>
                     ) : active ? (
                         <>

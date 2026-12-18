@@ -222,14 +222,17 @@ const CreateRecruitmentRequestPage = () => {
                 await publishRecruitmentDraft(savedDraftIdRef.current);
             } else {
                 const created = await createRecruitmentRequest(payload);
-                createdRequestId = created?.id == null ? null : String(created.id);
+                const rawId = created?.id ?? created?.requestId ?? created?.data?.id ?? created?.data?.requestId;
+                createdRequestId = rawId == null || rawId === '' ? null : String(rawId);
             }
 
+            const highlightTitle = payload.companyName || payload.requestTitle || payload.title || '';
             clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
-            navigate('/recruitment-requests', {
+            navigate('/recruitment-requests?sortBy=publishedFrom&sortDirection=DESC', {
                 state: {
                     notice: 'Заявка создана',
                     highlightRequestId: createdRequestId,
+                    highlightTitle,
                 },
             });
         } catch (createError) {
