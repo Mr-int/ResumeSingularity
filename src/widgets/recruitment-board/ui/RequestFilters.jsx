@@ -65,6 +65,7 @@ const RequestFilters = ({
     sortValue,
     sortOptions = [],
     onSortChange,
+    filtersButton = null,
 }) => (
     <div className="requestsPage__toolbar">
         <div className="ds-list-filters" role="group" aria-label={ariaLabel}>
@@ -81,17 +82,20 @@ const RequestFilters = ({
             ))}
         </div>
 
-        {sortOptions.length ? (
-            <div className="requestsPage__sort">
-                <SortIcon />
-                <CustomSelect
-                    value={sortValue}
-                    options={sortOptions}
-                    ariaLabel="Сортировка"
-                    onChange={onSortChange}
-                />
-            </div>
-        ) : null}
+        <div className="requestsPage__toolbarActions">
+            {filtersButton}
+            {sortOptions.length ? (
+                <div className="requestsPage__sort">
+                    <SortIcon />
+                    <CustomSelect
+                        value={sortValue}
+                        options={sortOptions}
+                        ariaLabel="Сортировка"
+                        onChange={onSortChange}
+                    />
+                </div>
+            ) : null}
+        </div>
     </div>
 );
 

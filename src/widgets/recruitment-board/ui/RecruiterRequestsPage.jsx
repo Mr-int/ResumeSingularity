@@ -1,28 +1,46 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Header } from '../../app-header/index.js';
+import ActiveFilterChips from './ActiveFilterChips.jsx';
 import EmptyState from './EmptyState.jsx';
 import RequestCard from './RequestCard.jsx';
+import RequestFilterPanel from './RequestFilterPanel.jsx';
 import RequestFilters from './RequestFilters.jsx';
+import RequestListSkeleton from './RequestListSkeleton.jsx';
+import RequestPagination from './RequestPagination.jsx';
 import RequestsTabs from './RequestsTabs.jsx';
 import ResponsesList from './ResponsesList.jsx';
-import { PlusIcon } from './icons.jsx';
-import { parseDate, isRequestExpired, requestTitle, responseDateValue, sortResponseDate } from '../../../entities/recruitment-request/index.js';
-import { getAllSpecialities } from '../../../entities/student/index.js';
-import { closeRecruitmentRequest, deleteRecruitmentRequest, filterRecruitmentRequests, listCatalogCities, listRecruitmentResponses } from '../../../entities/recruitment-request/index.js';
+import { FilterIcon, PlusIcon } from './icons.jsx';
+import {
+    NEW_RESPONSES_FILTERS,
+    REQUEST_SORT_DEFINITIONS,
+    REQUEST_STATUS_TABS,
+    buildActiveRequestFilterChips,
+    closeRecruitmentRequest,
+    countActiveRequestFilters,
+    deleteRecruitmentRequest,
+    emptyRequestFilterValues,
+    filterRecruitmentRequests,
+    isRequestExpired,
+    listCatalogCities,
+    listRecruitmentResponses,
+    parseRequestListState,
+    removeRequestFilterChip,
+    requestTitle,
+    responseDateValue,
+    serializeRequestListState,
+    sortResponseDate,
+    toRequestFilterCriteria,
+} from '../../../entities/recruitment-request/index.js';
+import { getAllCompanies, getAllSpecialities } from '../../../entities/student/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
+import { userFacingError } from '../../../shared/lib/userFacingError.js';
 import '../../../shared/styles/requestsPage.css';
 
-const PAGE_SIZE = 100;
+const REQUESTS_PAGE_SIZE = 20;
+const ALL_REQUESTS_PAGE_SIZE = 100;
 const MAX_PAGES = 10;
 const MAX_REQUESTS_WITH_RESPONSES = 200;
-
-const REQUEST_FILTERS = [
-    { id: '', label: 'Все' },
-    { id: 'OPEN', label: 'Открытые' },
-    { id: 'CLOSED', label: 'Закрытые' },
-    { id: 'DRAFT', label: 'Черновики' },
-];
 
 const RESPONSE_FILTERS = [
     { id: '', label: 'Все' },
@@ -37,7 +55,7 @@ async function loadRequestsByStatus(status) {
     let totalPages = 1;
 
     do {
-        const params = { page, size: PAGE_SIZE };
+        const params = { page, size: ALL_REQUESTS_PAGE_SIZE };
         if (status) params.status = status;
         const result = await filterRecruitmentRequests(params);
         rows.push(...(result.data || []));
@@ -87,39 +105,69 @@ async function mapWithConcurrency(items, limit, worker) {
 const RecruiterRequestsPage = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const generation = useRef(0);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const urlState = useMemo(() => parseRequestListState(searchParams), [searchParams]);
+    const {
+        tab,
+        status: statusFilter,
+        filters: activeFilters,
+        sortValue,
+        page,
+    } = urlState;
 
-    const [tab, setTab] = useState('requests');
-    const [statusFilter, setStatusFilter] = useState('');
-    const [sortValue, setSortValue] = useState('newest');
+    const generation = useRef(0);
+    const listGeneration = useRef(0);
+
+    const [filterPanelOpen, setFilterPanelOpen] = useState(false);
+    const filterButtonRef = useRef(null);
+
     const [responseStatusFilter, setResponseStatusFilter] = useState('');
     const [responseSortValue, setResponseSortValue] = useState('request');
     const [responseRequestFilter, setResponseRequestFilter] = useState('');
 
     const [requests, setRequests] = useState([]);
+    const [pageRequests, setPageRequests] = useState([]);
+    const [pageInfo, setPageInfo] = useState({ page: 1, totalPages: 1, totalElements: 0 });
     const [responses, setResponses] = useState([]);
     const [responseStates, setResponseStates] = useState({});
     const [specialities, setSpecialities] = useState([]);
     const [cities, setCities] = useState([]);
+    const [companies, setCompanies] = useState([]);
 
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const [workspaceError, setWorkspaceError] = useState('');
+    const [listLoading, setListLoading] = useState(true);
+    const [listError, setListError] = useState('');
+    const [listReloadKey, setListReloadKey] = useState(0);
     const [notice, setNotice] = useState('');
+    const [actionError, setActionError] = useState('');
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
     const [closingId, setClosingId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
+    const commitUrlState = useCallback((patch = {}, { resetPage = false, replace = false } = {}) => {
+        const next = serializeRequestListState({
+            tab: patch.tab !== undefined ? patch.tab : urlState.tab,
+            status: patch.status !== undefined ? patch.status : urlState.status,
+            filters: patch.filters !== undefined ? patch.filters : urlState.filters,
+            sortValue: patch.sortValue !== undefined ? patch.sortValue : urlState.sortValue,
+            page: resetPage ? 1 : (patch.page !== undefined ? patch.page : urlState.page),
+        });
+        setSearchParams(next, { replace });
+    }, [setSearchParams, urlState]);
+
     const load = useCallback(async () => {
         const token = generation.current + 1;
         generation.current = token;
         setLoading(true);
-        setError('');
+        setWorkspaceError('');
 
-        const [specialityResult, cityResult] = await Promise.allSettled([
+        const [specialityResult, cityResult, companyResult] = await Promise.allSettled([
             getAllSpecialities(),
             listCatalogCities(),
+            getAllCompanies(),
         ]);
 
         if (generation.current !== token) return;
@@ -130,12 +178,16 @@ const RecruiterRequestsPage = () => {
         const cityList = cityResult.status === 'fulfilled'
             ? cityResult.value || []
             : [];
+        const companyList = companyResult.status === 'fulfilled'
+            ? companyResult.value || []
+            : [];
 
         setSpecialities(specialityList);
         setCities(cityList);
+        setCompanies(companyList);
         setDictionaryWarning(
-            [specialityResult, cityResult].some((item) => item.status === 'rejected')
-                ? 'Справочники специальностей и городов временно недоступны — названия в карточках могут быть неполными.'
+            [specialityResult, cityResult, companyResult].some((item) => item.status === 'rejected')
+                ? 'Справочники специальностей, городов и компаний временно недоступны — названия в карточках и фильтрах могут быть неполными.'
                 : '',
         );
 
@@ -206,13 +258,16 @@ const RecruiterRequestsPage = () => {
             setResponses(nextResponses);
             setResponseStates(nextStates);
             setTruncatedResponses(currentRows.length > withResponses.length);
+            if (closedIds.size > 0) {
+                setListReloadKey((current) => current + 1);
+            }
         } catch (loadError) {
             if (generation.current !== token) return;
             setRequests([]);
             setResponses([]);
             setResponseStates({});
             setTruncatedResponses(false);
-            setError(loadError?.message || 'Не удалось загрузить заявки');
+            setWorkspaceError(userFacingError(loadError, 'Не удалось загрузить заявки'));
         } finally {
             if (generation.current === token) setLoading(false);
         }
@@ -229,8 +284,85 @@ const RecruiterRequestsPage = () => {
         const message = location.state?.notice;
         if (!message) return;
         setNotice(message);
-        navigate(location.pathname, { replace: true, state: null });
-    }, [location.pathname, location.state, navigate]);
+        navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }, [location.pathname, location.search, location.state, navigate]);
+
+    useEffect(() => {
+        setFilterPanelOpen(false);
+    }, [statusFilter, tab]);
+
+    useEffect(() => {
+        if (tab !== 'requests') return undefined;
+
+        const token = listGeneration.current + 1;
+        listGeneration.current = token;
+        const controller = new AbortController();
+        let cancelled = false;
+        setListLoading(true);
+        setListError('');
+
+        const criteria = toRequestFilterCriteria({
+            status: statusFilter,
+            filters: activeFilters,
+            sortValue,
+        });
+
+        filterRecruitmentRequests({
+            ...criteria,
+            page: Math.max(0, page - 1),
+            size: REQUESTS_PAGE_SIZE,
+            signal: controller.signal,
+        })
+            .then((result) => {
+                if (cancelled || listGeneration.current !== token) return;
+                const rows = (result.data || [])
+                    .map((row) => ({
+                        ...row,
+                        status: String(row?.status || '').toUpperCase(),
+                    }))
+                    .filter((row) => (
+                        row?.id != null
+                        && row.id !== ''
+                        && row.status !== 'ARCHIVED'
+                        && row.status !== 'DELETED'
+                    ));
+                const totalElements = Number.isFinite(result.totalElements)
+                    ? result.totalElements
+                    : rows.length;
+                const totalPages = Math.max(
+                    1,
+                    Number(result.totalPages) || Math.ceil(totalElements / REQUESTS_PAGE_SIZE) || 1,
+                );
+                setPageRequests(rows);
+                setPageInfo({ page, totalPages, totalElements });
+                if (page > totalPages) {
+                    const nextParams = serializeRequestListState({
+                        tab,
+                        status: statusFilter,
+                        filters: activeFilters,
+                        sortValue,
+                        page: totalPages,
+                    });
+                    setSearchParams(nextParams, { replace: true });
+                }
+            })
+            .catch((requestError) => {
+                if (cancelled || listGeneration.current !== token) return;
+                if (requestError?.name === 'AbortError') return;
+                setPageRequests([]);
+                setPageInfo({ page, totalPages: 1, totalElements: 0 });
+                setListError(userFacingError(requestError, 'Не удалось загрузить заявки'));
+            })
+            .finally(() => {
+                if (!cancelled && listGeneration.current === token) setListLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+            if (listGeneration.current === token) listGeneration.current += 1;
+        };
+    }, [tab, statusFilter, activeFilters, sortValue, page, listReloadKey, setSearchParams]);
 
     const responseCounts = useMemo(() => {
         const counts = {};
@@ -270,10 +402,12 @@ const RecruiterRequestsPage = () => {
     );
 
     const requestSortOptions = useMemo(() => [
-        { id: 'newest', label: 'По дате публикации' },
-        { id: 'oldest', label: 'По дате публикации (старые)' },
-        { id: 'responses', label: 'По количеству откликов' },
-        ...(hasUpdatedAt ? [{ id: 'updated', label: 'По дате изменения' }] : []),
+        { id: 'default', label: REQUEST_SORT_DEFINITIONS.default.label },
+        { id: 'newest', label: REQUEST_SORT_DEFINITIONS.newest.label },
+        { id: 'oldest', label: REQUEST_SORT_DEFINITIONS.oldest.label },
+        { id: 'responses', label: REQUEST_SORT_DEFINITIONS.responses.label },
+        { id: 'title', label: REQUEST_SORT_DEFINITIONS.title.label },
+        ...(hasUpdatedAt ? [{ id: 'updated', label: REQUEST_SORT_DEFINITIONS.updated.label }] : []),
     ], [hasUpdatedAt]);
 
     const responseSortOptions = useMemo(() => [
@@ -281,38 +415,6 @@ const RecruiterRequestsPage = () => {
         { id: 'status', label: 'По статусу' },
         ...(hasResponseDates ? [{ id: 'newest', label: 'Сначала новые' }] : []),
     ], [hasResponseDates]);
-
-    const filteredRequests = useMemo(() => {
-        const rows = statusFilter
-            ? requests.filter((request) => String(request?.status || '').toUpperCase() === statusFilter)
-            : [...requests];
-
-        const requestTime = (request) => {
-            if (sortValue === 'updated') {
-                const updated = parseDate(
-                    request.updatedAt || request.lastModified || request.modifiedAt,
-                );
-                if (updated) return updated.getTime();
-            }
-            const published = parseDate(request.publishedFrom);
-            if (published) return published.getTime();
-            const id = Number(request.id);
-            return Number.isFinite(id) ? id : 0;
-        };
-
-        if (sortValue === 'responses') {
-            rows.sort((first, second) => (
-                (responseCounts[String(second.id)] || 0)
-                - (responseCounts[String(first.id)] || 0)
-            ));
-        } else if (sortValue === 'oldest') {
-            rows.sort((first, second) => requestTime(first) - requestTime(second));
-        } else {
-            rows.sort((first, second) => requestTime(second) - requestTime(first));
-        }
-
-        return rows;
-    }, [requests, statusFilter, sortValue, responseCounts]);
 
     const filteredResponses = useMemo(() => {
         let rows = responseRequestFilter
@@ -349,18 +451,86 @@ const RecruiterRequestsPage = () => {
         [responseStates],
     );
 
+    const activeFilterCount = useMemo(
+        () => countActiveRequestFilters(activeFilters),
+        [activeFilters],
+    );
+
+    const activeFilterChips = useMemo(
+        () => buildActiveRequestFilterChips(activeFilters, { cities, specialities, companies }),
+        [activeFilters, cities, specialities, companies],
+    );
+
     const handleTabChange = (nextTab) => {
-        setTab(nextTab);
+        const next = nextTab === 'responses' ? 'responses' : 'requests';
+        commitUrlState({ tab: next }, { resetPage: true });
         setNotice('');
-        setError('');
+        setActionError('');
+        if (next !== 'requests') setFilterPanelOpen(false);
     };
 
+    const handleStatusChange = (nextStatus) => {
+        const nextFilters = nextStatus === 'DRAFT'
+            ? { ...activeFilters, publishedFrom: '', publishedTo: '' }
+            : activeFilters;
+        commitUrlState({ status: nextStatus, filters: nextFilters }, { resetPage: true });
+        setFilterPanelOpen(false);
+        setNotice('');
+        setActionError('');
+    };
+
+    const handleSortChange = (nextSort) => {
+        commitUrlState({ sortValue: nextSort }, { resetPage: true });
+    };
+
+    const handleNewResponsesChange = (nextValue) => {
+        commitUrlState({
+            filters: { ...activeFilters, hasNewResponses: nextValue },
+        }, { resetPage: true });
+    };
+
+    const handleApplyFilters = (nextFilters) => {
+        const safeFilters = statusFilter === 'DRAFT'
+            ? { ...nextFilters, publishedFrom: '', publishedTo: '' }
+            : nextFilters;
+        commitUrlState({ filters: safeFilters }, { resetPage: true });
+        setFilterPanelOpen(false);
+        setNotice('');
+        setActionError('');
+    };
+
+    const resetFilters = ({ includeStatus = false } = {}) => {
+        const patch = { filters: emptyRequestFilterValues() };
+        if (includeStatus) patch.status = '';
+        commitUrlState(patch, { resetPage: true });
+        setFilterPanelOpen(false);
+        setNotice('');
+        setActionError('');
+    };
+
+    const handleRemoveFilterChip = (chipKey) => {
+        commitUrlState({
+            filters: removeRequestFilterChip(activeFilters, chipKey),
+        }, { resetPage: true });
+    };
+
+    const handlePageChange = (nextPage) => {
+        if (!Number.isInteger(nextPage) || nextPage < 1 || nextPage === page) return;
+        commitUrlState({ page: nextPage });
+    };
+
+    const closeFilterPanel = useCallback(() => {
+        setFilterPanelOpen(false);
+        filterButtonRef.current?.focus?.();
+    }, []);
+
     const handleOpenResponses = (request) => {
-        setTab('responses');
         setResponseStatusFilter('');
         setResponseRequestFilter(request?.id == null ? '' : String(request.id));
         setNotice('');
-        setError('');
+        setActionError('');
+        commitUrlState({ tab: 'responses' }, { resetPage: true });
+        setFilterPanelOpen(false);
     };
 
     const handleClearResponseRequest = () => {
@@ -369,17 +539,26 @@ const RecruiterRequestsPage = () => {
 
     async function handleCloseRequest(request) {
         if (!request?.id || String(request?.status || '').toUpperCase() !== 'OPEN') return;
-        setClosingId(String(request.id));
+        const requestId = String(request.id);
+        setClosingId(requestId);
         setNotice('');
-        setError('');
+        setActionError('');
         try {
             await closeRecruitmentRequest(request.id);
             setRequests((current) => current.map((row) => (
-                String(row.id) === String(request.id) ? { ...row, status: 'CLOSED' } : row
+                String(row.id) === requestId ? { ...row, status: 'CLOSED' } : row
             )));
+            setPageRequests((current) => (
+                statusFilter === 'OPEN'
+                    ? current.filter((row) => String(row.id) !== requestId)
+                    : current.map((row) => (
+                        String(row.id) === requestId ? { ...row, status: 'CLOSED' } : row
+                    ))
+            ));
+            setListReloadKey((current) => current + 1);
             setNotice('Заявка закрыта');
         } catch (closeError) {
-            setError(closeError?.message || 'Не удалось закрыть заявку');
+            setActionError(closeError?.message || 'Не удалось закрыть заявку');
         } finally {
             setClosingId(null);
         }
@@ -396,10 +575,11 @@ const RecruiterRequestsPage = () => {
         const requestId = String(request.id);
         setDeletingId(requestId);
         setNotice('');
-        setError('');
+        setActionError('');
         try {
             await deleteRecruitmentRequest(request.id);
             setRequests((current) => current.filter((row) => String(row.id) !== requestId));
+            setPageRequests((current) => current.filter((row) => String(row.id) !== requestId));
             setResponses((current) => current.filter((row) => String(row.requestId) !== requestId));
             setResponseStates((current) => {
                 const next = { ...current };
@@ -407,9 +587,10 @@ const RecruiterRequestsPage = () => {
                 return next;
             });
             setResponseRequestFilter((current) => (current === requestId ? '' : current));
+            setListReloadKey((current) => current + 1);
             setNotice(isDraft ? 'Черновик удалён' : 'Заявка удалена');
         } catch (deleteError) {
-            setError(deleteError?.message || (isDraft ? 'Не удалось удалить черновик' : 'Не удалось удалить заявку'));
+            setActionError(deleteError?.message || (isDraft ? 'Не удалось удалить черновик' : 'Не удалось удалить заявку'));
         } finally {
             setDeletingId(null);
         }
@@ -421,13 +602,13 @@ const RecruiterRequestsPage = () => {
 
         const stats = requestStats[String(response.requestId)];
         if (accept && stats && stats.needed > 0 && stats.accepted >= stats.needed) {
-            setError('Все места по заявке уже заняты');
+            setActionError('Все места по заявке уже заняты');
             return;
         }
 
         setBusyResponseId(response.id);
         setNotice('');
-        setError('');
+        setActionError('');
         try {
             await decideRecruitmentResponse(response.requestId, response.id, accept);
             setResponses((current) => current.map((row) => (
@@ -438,7 +619,7 @@ const RecruiterRequestsPage = () => {
             )));
             setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
         } catch (decisionError) {
-            setError(decisionError?.message || 'Не удалось обновить отклик');
+            setActionError(decisionError?.message || 'Не удалось обновить отклик');
         } finally {
             setBusyResponseId(null);
         }
@@ -463,53 +644,120 @@ const RecruiterRequestsPage = () => {
                 />
 
                 {notice ? <p className="requestsPage__ok" role="status">{notice}</p> : null}
+                {actionError ? <p className="requestsPage__error" role="alert">{actionError}</p> : null}
                 {dictionaryWarning ? <p className="requestsPage__note">{dictionaryWarning}</p> : null}
 
-                {loading ? <p className="requestsPage__note" role="status">Загрузка заявок…</p> : null}
-
-                {!loading && error ? (
-                    <EmptyState
-                        title="Не удалось загрузить заявки"
-                        description={error}
-                        action={(
-                            <button type="button" className="requestsPage__emptyCreate" onClick={load}>
-                                Повторить
-                            </button>
-                        )}
-                    />
-                ) : null}
-
-                {!loading && !error && tab === 'requests' ? (
+                {tab === 'requests' ? (
                     <>
                         <RequestFilters
-                            filters={REQUEST_FILTERS}
+                            filters={REQUEST_STATUS_TABS}
                             active={statusFilter}
-                            onChange={setStatusFilter}
+                            onChange={handleStatusChange}
                             ariaLabel="Фильтр заявок"
                             sortValue={sortValue}
                             sortOptions={requestSortOptions}
-                            onSortChange={setSortValue}
+                            onSortChange={handleSortChange}
+                            filtersButton={(
+                                <button
+                                    ref={filterButtonRef}
+                                    type="button"
+                                    className={`requestsPage__filtersButton${activeFilterCount > 0 ? ' has-active' : ''}`}
+                                    aria-haspopup="dialog"
+                                    aria-expanded={filterPanelOpen}
+                                    aria-controls="requests-filter-panel"
+                                    onClick={() => setFilterPanelOpen((current) => !current)}
+                                >
+                                    <FilterIcon />
+                                    <span>{`Фильтры (${activeFilterCount})`}</span>
+                                </button>
+                            )}
                         />
 
-                        {filteredRequests.length > 0 ? (
-                            <div className="requestsPage__grid">
-                                {filteredRequests.map((request) => (
-                                    <RequestCard
-                                        key={request.id}
-                                        request={request}
-                                        specialities={specialities}
-                                        cities={cities}
-                                        responsesCount={responseCounts[String(request.id)] || 0}
-                                        responsesState={responseStates[String(request.id)]}
-                                        onOpenResponses={handleOpenResponses}
-                                        onCloseRequest={handleCloseRequest}
-                                        onDeleteRequest={handleDeleteRequest}
-                                        closing={closingId === String(request.id)}
-                                        deleting={deletingId === String(request.id)}
-                                    />
+                        <div className="requestsPage__quickRow">
+                            <span className="requestsPage__quickLabel" id="requests-new-responses-label">
+                                Новые отклики
+                            </span>
+                            <div
+                                className="ds-list-filters"
+                                role="group"
+                                aria-labelledby="requests-new-responses-label"
+                            >
+                                {NEW_RESPONSES_FILTERS.map((item) => (
+                                    <button
+                                        key={item.id || 'all'}
+                                        type="button"
+                                        className="ds-button ds-button--ghost"
+                                        aria-pressed={activeFilters.hasNewResponses === item.id}
+                                        onClick={() => handleNewResponsesChange(item.id)}
+                                    >
+                                        {item.label}
+                                    </button>
                                 ))}
                             </div>
-                        ) : requests.length === 0 ? (
+                        </div>
+
+                        <ActiveFilterChips
+                            chips={activeFilterChips}
+                            onRemove={handleRemoveFilterChip}
+                            onReset={() => resetFilters()}
+                        />
+
+                        {listLoading ? (
+                            <RequestListSkeleton />
+                        ) : listError ? (
+                            <EmptyState
+                                title="Не удалось загрузить заявки"
+                                description={listError}
+                                action={(
+                                    <button
+                                        type="button"
+                                        className="requestsPage__emptyCreate"
+                                        onClick={() => setListReloadKey((current) => current + 1)}
+                                    >
+                                        Повторить
+                                    </button>
+                                )}
+                            />
+                        ) : pageRequests.length > 0 ? (
+                            <>
+                                <div className="requestsPage__grid">
+                                    {pageRequests.map((request) => (
+                                        <RequestCard
+                                            key={request.id}
+                                            request={request}
+                                            specialities={specialities}
+                                            cities={cities}
+                                            responsesCount={responseCounts[String(request.id)] || 0}
+                                            responsesState={responseStates[String(request.id)]}
+                                            onOpenResponses={handleOpenResponses}
+                                            onCloseRequest={handleCloseRequest}
+                                            onDeleteRequest={handleDeleteRequest}
+                                            closing={closingId === String(request.id)}
+                                            deleting={deletingId === String(request.id)}
+                                        />
+                                    ))}
+                                </div>
+                                <RequestPagination
+                                    page={page}
+                                    totalPages={pageInfo.totalPages}
+                                    onChange={handlePageChange}
+                                />
+                            </>
+                        ) : activeFilterCount > 0 || statusFilter ? (
+                            <EmptyState
+                                title="По выбранным фильтрам заявок нет"
+                                description="Измените условия поиска или сбросьте фильтры."
+                                action={(
+                                    <button
+                                        type="button"
+                                        className="requestsPage__emptyCreate"
+                                        onClick={() => resetFilters({ includeStatus: true })}
+                                    >
+                                        Сбросить фильтры
+                                    </button>
+                                )}
+                            />
+                        ) : (
                             <EmptyState
                                 title="У вас пока нет заявок"
                                 description="Опубликуйте заявку, чтобы студенты могли откликнуться."
@@ -519,108 +767,124 @@ const RecruiterRequestsPage = () => {
                                     </Link>
                                 )}
                             />
-                        ) : (
-                            <EmptyState
-                                title="По выбранному фильтру заявок нет"
-                                description="Измените фильтр или создайте новую заявку."
-                                action={(
-                                    <button
-                                        type="button"
-                                        className="requestsPage__emptyCreate"
-                                        onClick={() => setStatusFilter('')}
-                                    >
-                                        Показать все
-                                    </button>
-                                )}
-                            />
                         )}
                     </>
                 ) : null}
 
-                {!loading && !error && tab === 'responses' ? (
+                {tab === 'responses' ? (
                     <>
-                        <RequestFilters
-                            filters={RESPONSE_FILTERS}
-                            active={responseStatusFilter}
-                            onChange={setResponseStatusFilter}
-                            ariaLabel="Фильтр откликов"
-                            sortValue={responseSortValue}
-                            sortOptions={responseSortOptions}
-                            onSortChange={setResponseSortValue}
-                        />
-
-                        {responseRequestFilter ? (
-                            <div className="requestsPage__scope">
-                                <span>
-                                    Отклики по заявке:
-                                    {' '}
-                                    <strong>
-                                        {activeResponseRequest
-                                            ? requestTitle(activeResponseRequest, specialities)
-                                            : 'выбранная заявка'}
-                                    </strong>
-                                </span>
-                                <button type="button" onClick={handleClearResponseRequest}>
-                                    Показать все
-                                </button>
-                            </div>
-                        ) : null}
-
-                        {truncatedResponses ? (
-                            <p className="requestsPage__note">
-                                Отклики загружены для первых
-                                {' '}
-                                {MAX_REQUESTS_WITH_RESPONSES}
-                                {' '}
-                                заявок.
-                            </p>
-                        ) : null}
-
-                        {responseErrorCount > 0 ? (
-                            <p className="requestsPage__note">
-                                Не удалось загрузить отклики по
-                                {' '}
-                                {responseErrorCount}
-                                {' '}
-                                заявкам — список может быть неполным.
-                            </p>
-                        ) : null}
-
-                        {filteredResponses.length > 0 ? (
-                            <ResponsesList
-                                responses={filteredResponses}
-                                requestStats={requestStats}
-                                busyId={busyResponseId}
-                                onDecision={handleDecision}
-                            />
-                        ) : responses.length === 0 ? (
+                        {loading ? <p className="requestsPage__note" role="status">Загрузка заявок…</p> : null}
+                        {!loading && workspaceError ? (
                             <EmptyState
-                                title={responseRequestFilter ? 'По этой заявке пока нет откликов' : 'У вас пока нет откликов'}
-                                description={responseRequestFilter
-                                    ? 'Когда студенты откликнутся на эту заявку, они появятся здесь.'
-                                    : 'Когда студенты откликнутся на ваши заявки, они появятся здесь.'}
-                            />
-                        ) : (
-                            <EmptyState
-                                title="Откликов с таким фильтром нет"
-                                description="Измените фильтр, чтобы увидеть остальные отклики."
+                                title="Не удалось загрузить заявки"
+                                description={workspaceError}
                                 action={(
-                                    <button
-                                        type="button"
-                                        className="requestsPage__emptyCreate"
-                                        onClick={() => {
-                                            setResponseStatusFilter('');
-                                            setResponseRequestFilter('');
-                                        }}
-                                    >
-                                        Показать все
+                                    <button type="button" className="requestsPage__emptyCreate" onClick={load}>
+                                        Повторить
                                     </button>
                                 )}
                             />
-                        )}
+                        ) : null}
+                        {!loading && !workspaceError ? (
+                            <>
+                                <RequestFilters
+                                    filters={RESPONSE_FILTERS}
+                                    active={responseStatusFilter}
+                                    onChange={setResponseStatusFilter}
+                                    ariaLabel="Фильтр откликов"
+                                    sortValue={responseSortValue}
+                                    sortOptions={responseSortOptions}
+                                    onSortChange={setResponseSortValue}
+                                />
+
+                                {responseRequestFilter ? (
+                                    <div className="requestsPage__scope">
+                                        <span>
+                                            Отклики по заявке:
+                                            {' '}
+                                            <strong>
+                                                {activeResponseRequest
+                                                    ? requestTitle(activeResponseRequest, specialities)
+                                                    : 'выбранная заявка'}
+                                            </strong>
+                                        </span>
+                                        <button type="button" onClick={handleClearResponseRequest}>
+                                            Показать все
+                                        </button>
+                                    </div>
+                                ) : null}
+
+                                {truncatedResponses ? (
+                                    <p className="requestsPage__note">
+                                        Отклики загружены для первых
+                                        {' '}
+                                        {MAX_REQUESTS_WITH_RESPONSES}
+                                        {' '}
+                                        заявок.
+                                    </p>
+                                ) : null}
+
+                                {responseErrorCount > 0 ? (
+                                    <p className="requestsPage__note">
+                                        Не удалось загрузить отклики по
+                                        {' '}
+                                        {responseErrorCount}
+                                        {' '}
+                                        заявкам — список может быть неполным.
+                                    </p>
+                                ) : null}
+
+                                {filteredResponses.length > 0 ? (
+                                    <ResponsesList
+                                        responses={filteredResponses}
+                                        requestStats={requestStats}
+                                        busyId={busyResponseId}
+                                        onDecision={handleDecision}
+                                    />
+                                ) : responses.length === 0 ? (
+                                    <EmptyState
+                                        title={responseRequestFilter ? 'По этой заявке пока нет откликов' : 'У вас пока нет откликов'}
+                                        description={responseRequestFilter
+                                            ? 'Когда студенты откликнутся на эту заявку, они появятся здесь.'
+                                            : 'Когда студенты откликнутся на ваши заявки, они появятся здесь.'}
+                                    />
+                                ) : (
+                                    <EmptyState
+                                        title="Откликов с таким фильтром нет"
+                                        description="Измените фильтр, чтобы увидеть остальные отклики."
+                                        action={(
+                                            <button
+                                                type="button"
+                                                className="requestsPage__emptyCreate"
+                                                onClick={() => {
+                                                    setResponseStatusFilter('');
+                                                    setResponseRequestFilter('');
+                                                }}
+                                            >
+                                                Показать все
+                                            </button>
+                                        )}
+                                    />
+                                )}
+                            </>
+                        ) : null}
                     </>
                 ) : null}
             </main>
+
+            {tab === 'requests' && filterPanelOpen ? (
+                <RequestFilterPanel
+                    anchorRef={filterButtonRef}
+                    status={statusFilter}
+                    filters={activeFilters}
+                    cities={cities}
+                    specialities={specialities}
+                    companies={companies}
+                    onApply={handleApplyFilters}
+                    onReset={() => resetFilters()}
+                    onClose={closeFilterPanel}
+                />
+            ) : null}
         </div>
     );
 };

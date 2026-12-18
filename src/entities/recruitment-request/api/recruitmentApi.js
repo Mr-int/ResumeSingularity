@@ -1,4 +1,5 @@
 import { apiClientJson } from '../../../shared/api/client.js';
+import { buildRecruitmentFilterRequest } from '../model/recruitmentRequestFilters.js';
 
 const pathId = (id) => {
     if (id == null || id === '') throw new Error('Не указан ID заявки');
@@ -16,17 +17,15 @@ const normalizePage = (data, page, size) => ({
     totalPages: Number.isFinite(data?.totalPages) ? data.totalPages : 0,
 });
 
-const ALLOWED_STATUSES = ['DRAFT', 'OPEN', 'CLOSED'];
-
 export const filterRecruitmentRequests = async (
-    { status, page = 0, size = 20, signal } = {},
+    { page = 0, size = 20, signal, ...criteria } = {},
 ) => {
     const safePage = Number.isInteger(page) && page >= 0 ? page : 0;
     const safeSize = Number.isInteger(size) && size > 0 && size <= 100 ? size : 20;
 
     const data = await apiClientJson(`recruitment-requests/filter?${pageQuery(safePage, safeSize)}`, {
         method: 'POST',
-        body: JSON.stringify(ALLOWED_STATUSES.includes(status) ? { status } : {}),
+        body: JSON.stringify(buildRecruitmentFilterRequest(criteria)),
         signal,
     });
     return normalizePage(data, safePage, safeSize);

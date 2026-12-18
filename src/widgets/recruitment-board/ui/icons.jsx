@@ -78,6 +78,12 @@ export const BackArrowIcon = ({ size = 16 }) => (
     </svg>
 );
 
+export const FilterIcon = ({ size = 18 }) => (
+    <svg width={size} height={size} viewBox="0 0 20 20" {...base} strokeWidth="1.3">
+        <path d="M3 4h14l-5.5 6.5V16l-3 1.5v-7L3 4Z" />
+    </svg>
+);
+
 export const CalendarIcon = ({ size = 14 }) => (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
         <path d="M3 2v2M13 2v2M2 5h12M3 3h10a1 1 0 0 1 1 1v9H2V4a1 1 0 0 1 1-1Z" stroke="white" strokeWidth="1.2" strokeLinecap="round" />

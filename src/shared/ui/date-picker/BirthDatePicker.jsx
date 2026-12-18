@@ -55,6 +55,7 @@ const BirthDatePicker = ({
     maxYear: maxYearProp,
     minDate: minDateProp = '',
     maxDate: maxDateProp = '',
+    initialDate = '',
     ariaLabel = 'Календарь',
     disabled = false,
     invalid = false,
@@ -160,7 +161,7 @@ const BirthDatePicker = ({
             today.getMonth(),
             1,
         );
-        const base = selected || minBound || fallback;
+        const base = selected || parseISO(initialDate) || minBound || fallback;
         setViewYear(Math.min(maxYear, Math.max(minYear, base.getFullYear())));
         setViewMonth(base.getMonth());
         setView('days');
