@@ -35,6 +35,7 @@ import {
 import { getAllCompanies, getAllSpecialities } from '../../../entities/student/index.js';
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
+import ConfirmModal from '../../../shared/ui/confirm-modal/ConfirmModal.jsx';
 import '../../../shared/styles/requestsPage.css';
 
 const REQUESTS_PAGE_SIZE = 20;
@@ -145,6 +146,7 @@ const RecruiterRequestsPage = () => {
     const [truncatedResponses, setTruncatedResponses] = useState(false);
     const [closingId, setClosingId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const commitUrlState = useCallback((patch = {}, { resetPage = false, replace = false } = {}) => {
@@ -564,13 +566,17 @@ const RecruiterRequestsPage = () => {
         }
     }
 
-    async function handleDeleteRequest(request) {
+    function handleDeleteRequest(request) {
+        if (!request?.id || deletingId != null) return;
+        setNotice('');
+        setActionError('');
+        setDeleteTarget(request);
+    }
+
+    async function confirmDeleteRequest() {
+        const request = deleteTarget;
         if (!request?.id || deletingId != null) return;
         const isDraft = String(request.status || '').toUpperCase() === 'DRAFT';
-        const confirmed = window.confirm(
-            isDraft ? 'Удалить черновик? Это действие нельзя отменить.' : 'Удалить заявку? Это действие нельзя отменить.',
-        );
-        if (!confirmed) return;
 
         const requestId = String(request.id);
         setDeletingId(requestId);
@@ -593,6 +599,7 @@ const RecruiterRequestsPage = () => {
             setActionError(deleteError?.message || (isDraft ? 'Не удалось удалить черновик' : 'Не удалось удалить заявку'));
         } finally {
             setDeletingId(null);
+            setDeleteTarget(null);
         }
     }
 
@@ -624,6 +631,8 @@ const RecruiterRequestsPage = () => {
             setBusyResponseId(null);
         }
     }
+
+    const deleteTargetIsDraft = String(deleteTarget?.status || '').toUpperCase() === 'DRAFT';
 
     return (
         <div className="requestsPage">
@@ -884,6 +893,21 @@ const RecruiterRequestsPage = () => {
                     onClose={closeFilterPanel}
                 />
             ) : null}
+
+            <ConfirmModal
+                open={Boolean(deleteTarget)}
+                title={deleteTargetIsDraft ? 'Удалить черновик?' : 'Удалить заявку?'}
+                description={deleteTargetIsDraft
+                    ? 'Черновик будет удалён без возможности восстановления.'
+                    : 'Заявка будет удалена. Это действие нельзя отменить.'}
+                confirmLabel={deleteTargetIsDraft ? 'Удалить черновик' : 'Удалить заявку'}
+                busyLabel="Удаление…"
+                busy={deletingId != null}
+                onCancel={() => {
+                    if (deletingId == null) setDeleteTarget(null);
+                }}
+                onConfirm={confirmDeleteRequest}
+            />
         </div>
     );
 };

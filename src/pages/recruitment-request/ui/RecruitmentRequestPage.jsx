@@ -18,6 +18,7 @@ import { resolveOwnResponse } from '../../../shared/lib/debug109/release109Logic
 import { clearRequestDraft, readRequestDraft, requestDraftKey, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
 import { isRequestExpired, isRequestNotStarted } from '../../../entities/recruitment-request/index.js';
+import ConfirmModal from '../../../shared/ui/confirm-modal/ConfirmModal.jsx';
 import '../../../shared/styles/catalog.css';
 import '../../../shared/styles/requestsPage.css';
 import '../../../shared/styles/recruitmentRequestDetail.css';
@@ -54,6 +55,7 @@ const RecruitmentRequestPage = () => {
     const [validationErrors, setValidationErrors] = useState({});
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
     const [busyResponseId, setBusyResponseId] = useState(null);
     const [responseActionError, setResponseActionError] = useState('');
     const [editing, setEditing] = useState(false);
@@ -492,13 +494,14 @@ const RecruitmentRequestPage = () => {
         }
     }
 
-    async function handleDelete() {
+    function handleDelete() {
+        if (!request?.id || deleting) return;
+        setDeleteConfirmOpen(true);
+    }
+
+    async function confirmDelete() {
         if (!request?.id || deleting) return;
         const isDraft = String(request.status || '').toUpperCase() === 'DRAFT';
-        const confirmed = window.confirm(
-            isDraft ? 'Удалить черновик? Это действие нельзя отменить.' : 'Удалить заявку? Это действие нельзя отменить.',
-        );
-        if (!confirmed) return;
 
         stopAutosave();
         setDeleting(true);
@@ -525,6 +528,7 @@ const RecruitmentRequestPage = () => {
             }));
         } finally {
             setDeleting(false);
+            setDeleteConfirmOpen(false);
         }
     }
 
@@ -702,6 +706,20 @@ const RecruitmentRequestPage = () => {
                 ) : null}
             </main>
             )}
+            <ConfirmModal
+                open={deleteConfirmOpen}
+                title={draft ? 'Удалить черновик?' : 'Удалить заявку?'}
+                description={draft
+                    ? 'Черновик будет удалён без возможности восстановления.'
+                    : 'Заявка будет удалена. Это действие нельзя отменить.'}
+                confirmLabel={draft ? 'Удалить черновик' : 'Удалить заявку'}
+                busyLabel="Удаление…"
+                busy={deleting}
+                onCancel={() => {
+                    if (!deleting) setDeleteConfirmOpen(false);
+                }}
+                onConfirm={confirmDelete}
+            />
         </div>
     );
 };

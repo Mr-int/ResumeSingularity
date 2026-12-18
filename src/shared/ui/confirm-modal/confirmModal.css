@@ -1,0 +1,123 @@
+.confirmModal__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(4px);
+}
+
+.confirmModal {
+    box-sizing: border-box;
+    width: min(420px, 100%);
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    background: #1F2022;
+    color: #FFFFFF;
+    font-family: 'StratosSemiLight', sans-serif;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.confirmModal__title {
+    margin: 0;
+    color: #FFFFFF;
+    font-family: 'Sansation', sans-serif;
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.25;
+}
+
+.confirmModal__text {
+    margin: 12px 0 0;
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.confirmModal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.confirmModal__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+}
+
+.confirmModal__btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.confirmModal__btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.confirmModal__btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.confirmModal__btn:focus-visible {
+    outline: 2px solid #5EE7DF;
+    outline-offset: 2px;
+}
+
+.confirmModal__btn--cancel {
+    background: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF;
+}
+
+.confirmModal__btn--cancel:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.confirmModal__btn--danger {
+    background: rgba(233, 90, 87, 0.16);
+    color: #E95A57;
+}
+
+.confirmModal__btn--danger:hover:not(:disabled) {
+    background: rgba(233, 90, 87, 0.26);
+}
+
+@media (max-width: 480px) {
+    .confirmModal {
+        padding: 20px;
+        border-radius: 20px;
+    }
+
+    .confirmModal__actions {
+        flex-direction: column-reverse;
+    }
+
+    .confirmModal__btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .confirmModal__btn {
+        transition: none;
+    }
+
+    .confirmModal__btn:hover:not(:disabled) {
+        transform: none;
+    }
+}
