@@ -215,16 +215,23 @@ const CreateRecruitmentRequestPage = () => {
             writeRequestDraft(NEW_REQUEST_DRAFT_KEY, sourceForm, savedDraftIdRef.current);
 
             const payload = payloadFromForm(sourceForm);
+            let createdRequestId = savedDraftIdRef.current;
             if (savedDraftIdRef.current) {
                 // Пользователь уже сохранил эту форму как черновик — доводим её до публикации.
                 await updateRecruitmentRequest(savedDraftIdRef.current, payload);
                 await publishRecruitmentDraft(savedDraftIdRef.current);
             } else {
-                await createRecruitmentRequest(payload);
+                const created = await createRecruitmentRequest(payload);
+                createdRequestId = created?.id == null ? null : String(created.id);
             }
 
             clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
-            navigate('/recruitment-requests', { state: { notice: 'Заявка создана' } });
+            navigate('/recruitment-requests', {
+                state: {
+                    notice: 'Заявка создана',
+                    highlightRequestId: createdRequestId,
+                },
+            });
         } catch (createError) {
             autosaveStoppedRef.current = false;
             console.error('[Recruitment] request creation failed', createError);

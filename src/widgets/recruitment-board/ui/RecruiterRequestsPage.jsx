@@ -148,6 +148,7 @@ const RecruiterRequestsPage = () => {
     const [closingId, setClosingId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
+    const [highlightRequestId, setHighlightRequestId] = useState(null);
     const [busyResponseId, setBusyResponseId] = useState(null);
 
     const commitUrlState = useCallback((patch = {}, { resetPage = false, replace = false } = {}) => {
@@ -284,11 +285,20 @@ const RecruiterRequestsPage = () => {
     }, [load]);
 
     useEffect(() => {
-        const message = location.state?.notice;
-        if (!message) return;
-        setNotice(message);
+        const state = location.state;
+        if (!state) return;
+        if (state.notice) setNotice(state.notice);
+        if (state.highlightRequestId != null && String(state.highlightRequestId).trim() !== '') {
+            setHighlightRequestId(String(state.highlightRequestId));
+        }
         navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     }, [location.pathname, location.search, location.state, navigate]);
+
+    useEffect(() => {
+        if (!highlightRequestId) return undefined;
+        const timer = window.setTimeout(() => setHighlightRequestId(null), 2600);
+        return () => window.clearTimeout(timer);
+    }, [highlightRequestId]);
 
     useEffect(() => {
         setFilterPanelOpen(false);
@@ -768,6 +778,7 @@ const RecruiterRequestsPage = () => {
                                             onDeleteRequest={handleDeleteRequest}
                                             closing={closingId === String(request.id)}
                                             deleting={deletingId === String(request.id)}
+                                            highlighted={highlightRequestId === String(request.id)}
                                         />
                                     ))}
                                 </div>

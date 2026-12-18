@@ -125,6 +125,7 @@ const RequestCard = ({
     onDeleteRequest,
     closing = false,
     deleting = false,
+    highlighted = false,
 }) => {
     const navigate = useNavigate();
     const status = requestStatusMeta(request?.status);
@@ -138,7 +139,7 @@ const RequestCard = ({
 
     return (
         <article
-            className="requestsPage__card"
+            className={`requestsPage__card${highlighted ? ' requestsPage__card--highlight' : ''}`}
             data-status={request?.status || ''}
             role="link"
             tabIndex={0}

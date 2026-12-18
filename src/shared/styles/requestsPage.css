@@ -469,6 +469,29 @@
     outline-offset: 3px;
 }
 
+.requestsPage__card--highlight {
+    animation: requestsPageCardHighlight 2.5s ease-out;
+}
+
+@keyframes requestsPageCardHighlight {
+    0% {
+        background-color: rgba(255, 89, 194, 0.36);
+        box-shadow:
+            0 0 0 2px rgba(255, 89, 194, 0.78),
+            0 0 34px rgba(255, 89, 194, 0.34);
+    }
+    55% {
+        background-color: rgba(255, 89, 194, 0.22);
+        box-shadow:
+            0 0 0 2px rgba(255, 89, 194, 0.52),
+            0 0 24px rgba(255, 89, 194, 0.2);
+    }
+    100% {
+        background-color: var(--requests-card);
+        box-shadow: 0 0 0 0 rgba(255, 89, 194, 0);
+    }
+}
+
 .requestsPage__cardTop {
     display: flex;
     justify-content: space-between;
