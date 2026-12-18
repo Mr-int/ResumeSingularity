@@ -19,6 +19,7 @@ import { clearRequestDraft, readRequestDraft, requestDraftKey, writeRequestDraft
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
 import { isRequestExpired, isRequestNotStarted } from '../../../entities/recruitment-request/index.js';
 import ConfirmModal from '../../../shared/ui/confirm-modal/ConfirmModal.jsx';
+import Toast from '../../../shared/ui/toast/Toast.jsx';
 import '../../../shared/styles/catalog.css';
 import '../../../shared/styles/requestsPage.css';
 import '../../../shared/styles/recruitmentRequestDetail.css';
@@ -666,7 +667,7 @@ const RecruitmentRequestPage = () => {
                         <button type="button" className="catalog__btn catalog__btn--ghost" onClick={load}>Повторить</button>
                     </div>
                 ) : null}
-                {notice ? <p className="catalog__ok" role="status">{notice}</p> : null}
+                <Toast key={notice} message={notice} onClose={() => setNotice('')} />
                 {loading ? <p className="catalog__note" role="status">Загрузка заявки…</p> : null}
 
                 {request ? (

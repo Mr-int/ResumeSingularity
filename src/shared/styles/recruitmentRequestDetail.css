@@ -591,8 +591,17 @@
     border-radius: 25.96px;
     background-color: transparent;
     opacity: 1;
-    transform: translate(-50%, calc(-50% + 5.3px)) rotate(-5.65deg);
+    transform: translate(-50%, calc(-50% + 5.3px)) rotate(12deg);
     pointer-events: none;
+    will-change: transform, opacity;
+}
+
+.studentsPanel__deckBack--next {
+    animation: studentsPanelBackNext 0.42s cubic-bezier(0.22, 0.9, 0.3, 1.05) both;
+}
+
+.studentsPanel__deckBack--prev {
+    animation: studentsPanelBackPrev 0.42s cubic-bezier(0.22, 0.9, 0.3, 1.05) both;
 }
 
 .studentsPanel__deckCard {
@@ -601,35 +610,112 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    transform-origin: 50% 84%;
+    will-change: transform, opacity;
 }
 
-.studentsPanel__deckCard--next {
-    animation: studentsPanelSlideNext 0.32s cubic-bezier(0.22, 0.61, 0.36, 1);
+.studentsPanel__deckCard--outgoing {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
 }
 
-.studentsPanel__deckCard--prev {
-    animation: studentsPanelSlidePrev 0.32s cubic-bezier(0.22, 0.61, 0.36, 1);
+.studentsPanel__deckCard--enter-next {
+    animation: studentsPanelCardInNext 0.42s cubic-bezier(0.22, 0.9, 0.3, 1.05) both;
 }
 
-@keyframes studentsPanelSlideNext {
-    from {
+.studentsPanel__deckCard--enter-prev {
+    animation: studentsPanelCardInPrev 0.42s cubic-bezier(0.22, 0.9, 0.3, 1.05) both;
+}
+
+.studentsPanel__deckCard--leave-next {
+    animation: studentsPanelCardOutNext 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.studentsPanel__deckCard--leave-prev {
+    animation: studentsPanelCardOutPrev 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes studentsPanelCardInNext {
+    0% {
         opacity: 0;
-        transform: translateX(32px) rotate(2deg) scale(0.97);
+        transform: translateX(64px) translateY(4px) rotate(7deg) scale(0.93);
     }
-    to {
+    65% {
         opacity: 1;
-        transform: translateX(0) rotate(0) scale(1);
+        transform: translateX(-5px) translateY(0) rotate(-1deg) scale(1.015);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0) translateY(0) rotate(0) scale(1);
     }
 }
 
-@keyframes studentsPanelSlidePrev {
-    from {
+@keyframes studentsPanelCardInPrev {
+    0% {
         opacity: 0;
-        transform: translateX(-32px) rotate(-2deg) scale(0.97);
+        transform: translateX(-64px) translateY(4px) rotate(-7deg) scale(0.93);
     }
-    to {
+    65% {
         opacity: 1;
-        transform: translateX(0) rotate(0) scale(1);
+        transform: translateX(5px) translateY(0) rotate(1deg) scale(1.015);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0) translateY(0) rotate(0) scale(1);
+    }
+}
+
+@keyframes studentsPanelCardOutNext {
+    0% {
+        opacity: 1;
+        transform: translateX(0) translateY(0) rotate(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(-56px) translateY(3px) rotate(-6deg) scale(0.94);
+    }
+}
+
+@keyframes studentsPanelCardOutPrev {
+    0% {
+        opacity: 1;
+        transform: translateX(0) translateY(0) rotate(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(56px) translateY(3px) rotate(6deg) scale(0.94);
+    }
+}
+
+@keyframes studentsPanelBackNext {
+    0% {
+        opacity: 0.7;
+        transform: translate(-50%, calc(-50% + 5.3px)) rotate(17deg) scale(0.96);
+    }
+    60% {
+        opacity: 1;
+        transform: translate(-50%, calc(-50% + 5.3px)) rotate(10.5deg) scale(1.01);
+    }
+    100% {
+        opacity: 1;
+        transform: translate(-50%, calc(-50% + 5.3px)) rotate(12deg) scale(1);
+    }
+}
+
+@keyframes studentsPanelBackPrev {
+    0% {
+        opacity: 0.7;
+        transform: translate(-50%, calc(-50% + 5.3px)) rotate(7deg) scale(0.96);
+    }
+    60% {
+        opacity: 1;
+        transform: translate(-50%, calc(-50% + 5.3px)) rotate(13.5deg) scale(1.01);
+    }
+    100% {
+        opacity: 1;
+        transform: translate(-50%, calc(-50% + 5.3px)) rotate(12deg) scale(1);
     }
 }
 
@@ -656,10 +742,6 @@
 
 .studentSlide--link:hover {
     border-color: rgba(255, 255, 255, 0.45);
-}
-
-.studentSlide--link:hover .studentSlide__name {
-    text-decoration: underline;
 }
 
 .studentSlide--link:active {
@@ -1186,7 +1268,8 @@ a.studentResponseCard__name:hover {
         transform: none;
     }
 
-    .studentsPanel__deckCard {
+    .studentsPanel__deckCard,
+    .studentsPanel__deckBack {
         animation: none;
     }
 }

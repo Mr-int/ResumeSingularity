@@ -118,8 +118,10 @@ const MessagesLink = ({ pendingCount = 0 }) => (
     </Link>
 );
 
-const ResponseCard = ({ response }) => {
+const ResponseCard = ({ response, interactive = true }) => {
     const name = studentName(response);
+    const firstName = String(response?.firstName || '').trim();
+    const lastName = String(response?.lastName || '').trim();
     const studentId = response?.studentId;
     const hasStudentId = studentId != null && String(studentId).trim() !== '';
     const profilePath = hasStudentId ? `/profile/${encodeURIComponent(String(studentId))}` : null;
@@ -139,7 +141,11 @@ const ResponseCard = ({ response }) => {
                 />
             </div>
             <div className="studentSlide__info">
-                <span className="studentSlide__name">{name}</span>
+                <span className="studentSlide__name">
+                    {firstName || (lastName ? '' : name)}
+                    {firstName && lastName ? <br /> : null}
+                    {lastName}
+                </span>
                 <span className="studentSlide__speciality">
                     {response?.speciality || response?.specialityName || 'Специальность не указана'}
                 </span>
@@ -147,7 +153,7 @@ const ResponseCard = ({ response }) => {
         </>
     );
 
-    if (profilePath) {
+    if (profilePath && interactive) {
         return (
             <Link
                 className="studentSlide studentSlide--link"
@@ -227,17 +233,44 @@ export const RequestStudentsPanel = ({
     onDecision,
 }) => {
     const [index, setIndex] = useState(0);
-    const [slideDirection, setSlideDirection] = useState(null);
+    const [slide, setSlide] = useState({ outgoing: null, direction: null, id: 0 });
     const [viewedIds, setViewedIds] = useState(readViewedResponses);
-    const count = responses.length;
+    const pendingResponses = responses.filter(
+        (response) => String(response?.status || '').toUpperCase() === 'PENDING',
+    );
+    const count = pendingResponses.length;
+    const allCount = responses.length;
 
     useEffect(() => {
         setIndex((current) => (count === 0 ? 0 : Math.min(current, count - 1)));
     }, [count]);
 
     const safeIndex = count > 0 ? Math.min(index, count - 1) : 0;
-    const active = count > 0 ? responses[safeIndex] : null;
+    const active = count > 0 ? pendingResponses[safeIndex] : null;
     const activeKey = responseKey(active);
+
+    useEffect(() => {
+        if (!slide.outgoing) return undefined;
+        const slideId = slide.id;
+        const timer = window.setTimeout(() => {
+            setSlide((current) => (
+                current.id === slideId
+                    ? { ...current, outgoing: null, direction: null }
+                    : current
+            ));
+        }, 420);
+        return () => window.clearTimeout(timer);
+    }, [slide.id, slide.outgoing]);
+
+    const startSlide = (nextIndex, direction) => {
+        if (nextIndex === safeIndex || nextIndex < 0 || nextIndex >= count) return;
+        setSlide((current) => ({
+            outgoing: active,
+            direction,
+            id: current.id + 1,
+        }));
+        setIndex(nextIndex);
+    };
 
     useEffect(() => {
         if (!responsesLoaded || !activeKey) return;
@@ -250,15 +283,14 @@ export const RequestStudentsPanel = ({
         });
     }, [activeKey, responsesLoaded]);
 
-    const pendingCount = responses.filter((response) => (
-        String(response?.status || '').toUpperCase() === 'PENDING'
-        && !viewedIds.has(responseKey(response))
-    )).length;
+    const pendingCount = pendingResponses.filter(
+        (response) => !viewedIds.has(responseKey(response)),
+    ).length;
 
     let badge = null;
     if (responsesLoaded && pendingCount > 0) {
         badge = { text: newResponsesText(pendingCount), muted: false };
-    } else if (responsesLoaded && count > 0) {
+    } else if (responsesLoaded && allCount > 0) {
         badge = { text: 'Нет новых', muted: true };
     }
 
@@ -278,10 +310,7 @@ export const RequestStudentsPanel = ({
                         className={`studentsPanel__arrow${safeIndex <= 0 ? ' studentsPanel__arrow--inactive' : ''}`}
                         aria-label="Предыдущий студент"
                         disabled={safeIndex <= 0}
-                        onClick={() => {
-                            setSlideDirection('prev');
-                            setIndex(Math.max(0, safeIndex - 1));
-                        }}
+                        onClick={() => startSlide(Math.max(0, safeIndex - 1), 'prev')}
                     >
                         <ArrowIcon direction="prev" />
                     </button>
@@ -303,15 +332,30 @@ export const RequestStudentsPanel = ({
                         )
                     ) : count === 0 ? (
                         <div className="studentsPanel__placeholder studentsPanel__placeholder--empty">
-                            <p>Откликов нет</p>
+                            <p>{allCount > 0 ? 'Новых откликов нет' : 'Откликов нет'}</p>
                         </div>
                     ) : active ? (
                         <>
                             <div className={`studentsPanel__deck${count > 1 ? ' studentsPanel__deck--stacked' : ''}`}>
-                                {count > 1 ? <span className="studentsPanel__deckBack" aria-hidden="true" /> : null}
+                                {count > 1 ? (
+                                    <span
+                                        key={`back-${slide.id}`}
+                                        className={`studentsPanel__deckBack${slide.direction ? ` studentsPanel__deckBack--${slide.direction}` : ''}`}
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                                {slide.outgoing ? (
+                                    <div
+                                        key={`out-${slide.id}`}
+                                        className={`studentsPanel__deckCard studentsPanel__deckCard--outgoing studentsPanel__deckCard--leave-${slide.direction}`}
+                                        aria-hidden="true"
+                                    >
+                                        <ResponseCard response={slide.outgoing} interactive={false} />
+                                    </div>
+                                ) : null}
                                 <div
                                     key={safeIndex}
-                                    className={`studentsPanel__deckCard${slideDirection ? ` studentsPanel__deckCard--${slideDirection}` : ''}`}
+                                    className={`studentsPanel__deckCard${slide.outgoing ? ` studentsPanel__deckCard--enter-${slide.direction}` : ''}`}
                                 >
                                     <ResponseCard response={active} />
                                 </div>
@@ -331,10 +375,7 @@ export const RequestStudentsPanel = ({
                         className={`studentsPanel__arrow studentsPanel__arrow--next${safeIndex >= count - 1 ? ' studentsPanel__arrow--inactive' : ''}`}
                         aria-label="Следующий студент"
                         disabled={safeIndex >= count - 1}
-                        onClick={() => {
-                            setSlideDirection('next');
-                            setIndex(Math.min(count - 1, safeIndex + 1));
-                        }}
+                        onClick={() => startSlide(Math.min(count - 1, safeIndex + 1), 'next')}
                     >
                         <ArrowIcon direction="next" />
                     </button>

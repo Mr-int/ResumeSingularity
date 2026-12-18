@@ -19,6 +19,7 @@ import {
 import { getAllSpecialities, getStudentMe } from '../../../entities/student/index.js';
 import { sendRecruitmentResponse } from '../../../features/recruitment-respond/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
+import Toast from '../../../shared/ui/toast/Toast.jsx';
 import '../../../shared/styles/requestsPage.css';
 import '../../../shared/styles/jobCard.css';
 
@@ -312,7 +313,7 @@ const StudentOffersPage = () => {
                     ariaLabel="Раздел предложений"
                 />
 
-                {notice ? <p className="requestsPage__ok" role="status">{notice}</p> : null}
+                <Toast key={notice} message={notice} onClose={() => setNotice('')} />
                 {info ? <p className="requestsPage__note" role="status">{info}</p> : null}
                 {actionError ? <p className="requestsPage__error" role="alert">{actionError}</p> : null}
                 {dictionaryWarning ? <p className="requestsPage__note">{dictionaryWarning}</p> : null}

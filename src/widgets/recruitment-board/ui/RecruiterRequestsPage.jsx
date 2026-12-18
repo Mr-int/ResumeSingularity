@@ -36,6 +36,7 @@ import { getAllCompanies, getAllSpecialities } from '../../../entities/student/i
 import { decideRecruitmentResponse } from '../../../features/recruitment-decide-response/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
 import ConfirmModal from '../../../shared/ui/confirm-modal/ConfirmModal.jsx';
+import Toast from '../../../shared/ui/toast/Toast.jsx';
 import '../../../shared/styles/requestsPage.css';
 
 const REQUESTS_PAGE_SIZE = 20;
@@ -652,7 +653,7 @@ const RecruiterRequestsPage = () => {
                     responsesCount={responses.length}
                 />
 
-                {notice ? <p className="requestsPage__ok" role="status">{notice}</p> : null}
+                <Toast key={notice} message={notice} onClose={() => setNotice('')} />
                 {actionError ? <p className="requestsPage__error" role="alert">{actionError}</p> : null}
                 {dictionaryWarning ? <p className="requestsPage__note">{dictionaryWarning}</p> : null}
 
