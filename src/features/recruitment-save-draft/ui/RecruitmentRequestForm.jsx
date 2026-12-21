@@ -344,6 +344,7 @@ const RecruitmentRequestForm = ({
                                     {fieldError('salary')}
                                 </div>
                                 {selectField('payPeriod', 'Период оплаты', PAY_PERIOD, {
+                                    required: paid,
                                     placeholder: 'Не указан',
                                     fieldDisabled: !paid,
                                     onChange: (value) => {
@@ -355,6 +356,7 @@ const RecruitmentRequestForm = ({
                                     },
                                 })}
                                 {selectField('salaryTax', 'Налогообложение', SALARY_TAX, {
+                                    required: paid,
                                     placeholder: 'Не указано',
                                     fieldDisabled: !paid,
                                 })}

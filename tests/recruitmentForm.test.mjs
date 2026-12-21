@@ -86,6 +86,8 @@ test('13. зарплата не отправляется без оплаты и 
     const unpaid = payloadFromForm({ ...fullForm(), paid: false });
     assert.equal(unpaid.paid, false);
     assert.equal(unpaid.salary, null);
+    assert.equal(unpaid.payPeriod, null);
+    assert.equal(unpaid.salaryTax, null);
 
     assert.throws(
         () => payloadFromForm({ ...fullForm(), salary: '-1' }),
@@ -216,6 +218,8 @@ test('19. пофайловая валидация проверяет тольк�
     assert.equal(errors.cityIds, 'Выберите хотя бы один город');
     assert.equal(errors.companyName, undefined);
     assert.equal(errors.salary, undefined);
+    assert.equal(errors.payPeriod, undefined);
+    assert.equal(errors.salaryTax, undefined);
     assert.equal(errors.publishedFrom, undefined);
     assert.deepEqual(validateRequestForm(validFullForm()), {});
 });
@@ -224,6 +228,32 @@ test('20. условные правила оплаты и дат сохраня�
     const invalidSalary = { ...validFullForm(), paid: true, salary: '-1' };
     assert.equal(validateRequestForm(invalidSalary).salary, 'Зарплата — целое число от 0');
     assert.equal(validateRequestForm({ ...invalidSalary, paid: false }).salary, undefined);
+
+    const paidWithoutTerms = {
+        ...validFullForm(),
+        paid: true,
+        payPeriod: '',
+        salaryTax: '',
+    };
+    const paidErrors = validateRequestForm(paidWithoutTerms);
+    assert.equal(paidErrors.payPeriod, 'Выберите период оплаты');
+    assert.equal(paidErrors.salaryTax, 'Выберите налогообложение');
+
+    assert.throws(
+        () => payloadFromForm(paidWithoutTerms),
+        /Выберите период оплаты/,
+    );
+    assert.throws(
+        () => payloadFromForm({ ...paidWithoutTerms, payPeriod: 'MONTH' }),
+        /Выберите налогообложение/,
+    );
+    // Черновик по-прежнему можно сохранить неполным.
+    assert.equal(draftPayloadFromForm(paidWithoutTerms).payPeriod, null);
+    assert.equal(draftPayloadFromForm(paidWithoutTerms).salaryTax, null);
+
+    const unpaidErrors = validateRequestForm({ ...paidWithoutTerms, paid: false });
+    assert.equal(unpaidErrors.payPeriod, undefined);
+    assert.equal(unpaidErrors.salaryTax, undefined);
 
     const scheduled = {
         ...validFullForm(),
@@ -315,7 +345,23 @@ test('23. оплата форматируется с учётом периода
     assert.equal(requestSalaryText({ paid: false, salary: 50000 }), 'Без оплаты');
 });
 
-test('24. перепроверка после изменения возвращает только исправленные поля', () => {
+test('24. при включённой оплате период и налог обязательны, но необязательны без оплаты', () => {
+    const base = { ...validFullForm(), paid: true };
+
+    const emptyErrors = validateRequestForm({ ...base, payPeriod: '', salaryTax: '' });
+    assert.equal(emptyErrors.payPeriod, 'Выберите период оплаты');
+    assert.equal(emptyErrors.salaryTax, 'Выберите налогообложение');
+
+    const filledErrors = validateRequestForm({ ...base, payPeriod: 'HOUR', salaryTax: 'NET' });
+    assert.equal(filledErrors.payPeriod, undefined);
+    assert.equal(filledErrors.salaryTax, undefined);
+
+    const noPaidErrors = validateRequestForm({ ...base, paid: false, payPeriod: '', salaryTax: '' });
+    assert.equal(noPaidErrors.payPeriod, undefined);
+    assert.equal(noPaidErrors.salaryTax, undefined);
+});
+
+test('25. перепроверка после изменения возвращает только исправленные поля', () => {
     const form = { ...emptyRequestForm(), studentCount: '' };
     const initial = validateRequestForm(form);
     assert.ok(initial.tasks);

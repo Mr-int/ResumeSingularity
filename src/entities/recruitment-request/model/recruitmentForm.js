@@ -3,7 +3,7 @@
  * Здесь нет Vite-конфигурации и браузерных API — модуль можно проверять в Node.
  */
 import { localDateString } from '../../../shared/lib/dates.js';
-import { PROJECT_COOPERATION_FORMAT } from './recruitmentStatus.js';
+import { PAY_PERIOD, PROJECT_COOPERATION_FORMAT, SALARY_TAX } from './recruitmentStatus.js';
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
@@ -46,6 +46,9 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
+const hasEnumValue = (map, value) =>
+    Object.prototype.hasOwnProperty.call(map, String(value ?? '').trim());
+
 /** Ошибка заполнения формы: её текст можно показывать пользователю как есть. */
 const validationError = (message) => {
     const error = new Error(message);
@@ -85,6 +88,8 @@ const FORM_ERROR_KEYS = [
     'publishedFrom',
     'publishedTo',
     'salary',
+    'payPeriod',
+    'salaryTax',
     'companyName',
     'tasks',
     'qualificationRequirements',
@@ -144,6 +149,16 @@ const requestFormFieldError = (name, facts, { requireCompanyName = false } = {})
             return facts.paid && !salaryIsValid(facts.source.salary)
                 ? 'Зарплата — целое число от 0'
                 : '';
+        case 'payPeriod':
+            if (!facts.paid) return '';
+            return hasEnumValue(PAY_PERIOD, facts.source.payPeriod)
+                ? ''
+                : 'Выберите период оплаты';
+        case 'salaryTax':
+            if (!facts.paid) return '';
+            return hasEnumValue(SALARY_TAX, facts.source.salaryTax)
+                ? ''
+                : 'Выберите налогообложение';
         case 'companyName':
             return requireCompanyName && !facts.companyName
                 ? 'Укажите название компании'
@@ -323,11 +338,21 @@ function buildPayload(source, { draft, requireCompanyName = false }) {
         throw validationError('Начало публикации позже её конца');
     }
 
+    const enumOrNull = (value) => String(value ?? '').trim() || null;
     const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
     // Сервер хранит зарплату только при paid=true, поэтому в остальных случаях поле не отправляем.
     const salary = paid ? parseSalary(source.salary) : null;
+    const requestedPayPeriod = enumOrNull(source.payPeriod);
+    const payPeriod = paid ? requestedPayPeriod : null;
+    const salaryTax = paid ? enumOrNull(source.salaryTax) : null;
 
     if (!draft) {
+        if (paid && !hasEnumValue(PAY_PERIOD, payPeriod)) {
+            throw validationError('Выберите период оплаты');
+        }
+        if (paid && !hasEnumValue(SALARY_TAX, salaryTax)) {
+            throw validationError('Выберите налогообложение');
+        }
         // У работодателя название компании берётся из профиля на сервере,
         // поэтому этот пункт включается только для админского создания заявки.
         if (requireCompanyName && !companyName) {
@@ -351,11 +376,9 @@ function buildPayload(source, { draft, requireCompanyName = false }) {
         readyToRequestStudents = false;
     }
 
-    const enumOrNull = (value) => String(value ?? '').trim() || null;
-    const payPeriod = enumOrNull(source.payPeriod);
     let cooperationFormat = enumOrNull(source.cooperationFormat);
     // Оплата за проект возможна только в проектном формате сотрудничества.
-    if (payPeriod === 'PROJECT' && cooperationFormat !== PROJECT_COOPERATION_FORMAT) {
+    if (requestedPayPeriod === 'PROJECT' && cooperationFormat !== PROJECT_COOPERATION_FORMAT) {
         cooperationFormat = PROJECT_COOPERATION_FORMAT;
     }
 
@@ -379,7 +402,7 @@ function buildPayload(source, { draft, requireCompanyName = false }) {
         paid,
         salary,
         payPeriod,
-        salaryTax: enumOrNull(source.salaryTax),
+        salaryTax,
         paperwork: enumOrNull(source.paperwork),
         engagement: enumOrNull(source.engagement),
         weeklyLoad: enumOrNull(source.weeklyLoad),
