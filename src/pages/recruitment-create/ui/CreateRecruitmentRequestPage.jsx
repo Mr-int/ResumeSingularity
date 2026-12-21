@@ -6,7 +6,7 @@ import { BackArrowIcon } from '../../../widgets/recruitment-board/index.js';
 import { getStoredRole } from '../../../entities/session/index.js';
 import { getRecruiterMe } from '../../../entities/recruiter/index.js';
 import { getAllSkills, getAllSpecialities } from '../../../entities/student/index.js';
-import { createRecruitmentDraft, createRecruitmentRequest, listCatalogCities, publishRecruitmentDraft, updateRecruitmentRequest, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
+import { createRecruitmentDraft, createRecruitmentRequest, filterRecruitmentRequests, listCatalogCities, publishRecruitmentDraft, updateRecruitmentRequest, validateRequestForm, validateRequestFormFields } from '../../../entities/recruitment-request/index.js';
 import { draftPayloadFromForm, emptyRequestForm, payloadFromForm } from '../../../entities/recruitment-request/index.js';
 import { clearRequestDraft, NEW_REQUEST_DRAFT_KEY, readRequestDraft, writeRequestDraft } from '../../../entities/recruitment-request/index.js';
 import { userFacingError } from '../../../shared/lib/userFacingError.js';
@@ -216,12 +216,15 @@ const CreateRecruitmentRequestPage = () => {
 
             const payload = payloadFromForm(sourceForm);
             let createdRequestId = savedDraftIdRef.current;
+            let createdResponse = null;
             if (savedDraftIdRef.current) {
                 // Пользователь уже сохранил эту форму как черновик — доводим её до публикации.
                 await updateRecruitmentRequest(savedDraftIdRef.current, payload);
                 await publishRecruitmentDraft(savedDraftIdRef.current);
+                createdRequestId = String(savedDraftIdRef.current);
             } else {
                 const created = await createRecruitmentRequest(payload);
+                createdResponse = created;
                 const rawId = created?.id
                     ?? created?.requestId
                     ?? created?.data?.id
@@ -231,23 +234,53 @@ const CreateRecruitmentRequestPage = () => {
                 createdRequestId = rawId == null || rawId === '' ? null : String(rawId);
             }
 
-            const highlightTitle = payload.companyName || payload.requestTitle || payload.title || '';
+            const highlightTitle = String(
+                createdResponse?.companyName
+                || createdResponse?.requestTitle
+                || createdResponse?.title
+                || payload.companyName
+                || payload.requestTitle
+                || payload.title
+                || '',
+            ).trim();
+
+            if (!createdRequestId) {
+                try {
+                    const recent = await filterRecruitmentRequests({
+                        page: 0,
+                        size: 10,
+                        sortBy: 'updatedAt',
+                        sortDirection: 'DESC',
+                    });
+                    const rows = recent.data || [];
+                    const match = rows.find((row) => {
+                        const rowTitle = String(row?.companyName || row?.requestTitle || row?.title || '').trim();
+                        return highlightTitle && rowTitle === highlightTitle;
+                    }) || rows[0];
+                    if (match?.id != null && String(match.id).trim() !== '') {
+                        createdRequestId = String(match.id);
+                    }
+                } catch {
+                    // Если не удалось определить ID — всё равно переходим и пробуем найти по названию.
+                }
+            }
+
             const highlightState = {
+                notice: 'Заявка создана',
                 highlightRequestId: createdRequestId,
                 highlightTitle,
                 savedAt: Date.now(),
             };
             try {
-                window.sessionStorage.setItem('recruitmentHighlightRequest', JSON.stringify(highlightState));
+                const serialized = JSON.stringify(highlightState);
+                window.localStorage.setItem('recruitmentHighlightRequest', serialized);
+                window.sessionStorage.setItem('recruitmentHighlightRequest', serialized);
             } catch {
-                // sessionStorage может быть недоступен — тогда работает только state перехода.
+                // Хранилище может быть недоступно — тогда работает только state перехода.
             }
             clearRequestDraft(NEW_REQUEST_DRAFT_KEY);
             navigate('/recruitment-requests?sortBy=updatedAt&sortDirection=DESC', {
-                state: {
-                    notice: 'Заявка создана',
-                    ...highlightState,
-                },
+                state: highlightState,
             });
         } catch (createError) {
             autosaveStoppedRef.current = false;

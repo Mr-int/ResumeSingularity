@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Header } from '../../app-header/index.js';
 import ActiveFilterChips from './ActiveFilterChips.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -106,7 +106,6 @@ async function mapWithConcurrency(items, limit, worker) {
 
 const RecruiterRequestsPage = () => {
     const location = useLocation();
-    const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const urlState = useMemo(() => parseRequestListState(searchParams), [searchParams]);
     const {
@@ -290,11 +289,18 @@ const RecruiterRequestsPage = () => {
         let highlightSource = state;
         if (!state) {
             try {
-                const raw = window.sessionStorage.getItem('recruitmentHighlightRequest');
-                const saved = raw ? JSON.parse(raw) : null;
-                if (saved && Date.now() - Number(saved.savedAt || 0) < 60000) {
-                    highlightSource = saved;
-                }
+                const candidates = [
+                    window.localStorage.getItem('recruitmentHighlightRequest'),
+                    window.sessionStorage.getItem('recruitmentHighlightRequest'),
+                ]
+                    .map((raw) => {
+                        try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+                    })
+                    .filter((saved) => (
+                        saved && Date.now() - Number(saved.savedAt || 0) < 5 * 60 * 1000
+                    ))
+                    .sort((a, b) => Number(b.savedAt || 0) - Number(a.savedAt || 0));
+                highlightSource = candidates[0] || null;
             } catch {
                 highlightSource = null;
             }
@@ -314,12 +320,25 @@ const RecruiterRequestsPage = () => {
             });
         }
         try {
+            window.localStorage.removeItem('recruitmentHighlightRequest');
             window.sessionStorage.removeItem('recruitmentHighlightRequest');
         } catch {
             // ignore
         }
-        if (state) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-    }, [location.pathname, location.search, location.state, navigate]);
+        if (state) {
+            try {
+                // Убираем state из history без повторной навигации React Router:
+                // navigate(replace) на только что смонтированной странице сбрасывал
+                // выставленные notice/highlightTarget в production-сборке.
+                window.history.replaceState(
+                    { ...(window.history.state || {}), usr: null },
+                    document.title,
+                );
+            } catch {
+                // ignore
+            }
+        }
+    }, [location.pathname, location.search, location.state]);
 
     useEffect(() => {
         if (!highlightTarget || listLoading || listError || tab !== 'requests') return undefined;

@@ -22,6 +22,13 @@ const NAV_DEFS = [
     { id: 'vacancies', label: 'Вакансии', path: null, studentOnly: true },
 ];
 
+// Состав и порядок пунктов навигации для авторизованных ролей.
+// Переход на лендинг у партнёра — только через логотип.
+const ROLE_NAV_IDS = {
+    RECRUITER: ['requests', 'students', 'projects'],
+    STUDENT: ['resume', 'requests', 'projects'],
+};
+
 const navIdFromLocation = (pathname, hash) => {
     // ЛК студента (/profile) и просмотр резюме (/profile/:id) — активен «Резюме»
     if (pathname === '/profile' || /^\/profile\/[^/]+/.test(pathname)) return 'resume';
@@ -226,9 +233,13 @@ const Header = ({
 
     const items = useMemo(() => {
         const source = navItems || NAV_DEFS;
+        const roleNavIds = ROLE_NAV_IDS[role];
 
-        return source
-            .filter((item) => {
+        const filtered = roleNavIds
+            ? roleNavIds
+                .map((id) => source.find((item) => item.id === id))
+                .filter(Boolean)
+            : source.filter((item) => {
                 if (item.authOnly && !isAuthed) return false;
                 // «Студенты» — раздел партнёра, остальным ролям не показываем
                 if (item.recruiterOnly && !isRecruiter) return false;
@@ -237,7 +248,9 @@ const Header = ({
                 // Партнёру профиль доступен из меню аватара, а не из основной навигации
                 if (item.id === 'resume' && isRecruiter) return false;
                 return true;
-            })
+            });
+
+        return filtered
             .map((item) => {
                 const isVacancies = item.id === 'vacancies';
 
@@ -248,8 +261,8 @@ const Header = ({
                 let label = item.label;
                 // Только для партнёра: на лендинге и внутренних страницах один и тот же пункт «Центр работодателя».
                 // Студенческий Header сохраняет прежние подписи и пункты.
-                if (isRecruiter && item.id === 'career') label = 'Центр работодателя';
                 if (isRecruiter && item.id === 'requests') label = 'Мои заявки';
+                if (isStudent && item.id === 'resume') label = 'Мое резюме';
                 if (isStudent && item.id === 'requests') label = 'Предложения';
 
                 return {
@@ -259,7 +272,7 @@ const Header = ({
                     disabled,
                 };
             });
-    }, [navItems, currentActive, resumeComplete, isAuthed, isRecruiter, isStudent]);
+    }, [navItems, currentActive, resumeComplete, isAuthed, isRecruiter, isStudent, role]);
 
     const goAuthed = (path) => {
         if (isAuthenticated()) {
@@ -335,7 +348,7 @@ const Header = ({
     const handleAvatarMenu = async (actionId) => {
         setAvatarExpanded(false);
 
-        if (actionId === 'account' && isRecruiter) {
+        if (actionId === 'account') {
             goAuthed('/profile');
             return;
         }
@@ -386,7 +399,7 @@ const Header = ({
                                 src={displayAvatarSrc}
                                 onClick={handleAvatar}
                                 onMenuAction={handleAvatarMenu}
-                                showAccount={isRecruiter}
+                                showAccount
                                 alt="Профиль"
                                 expanded={avatarExpanded}
                                 firstName={profileUser.firstName}
