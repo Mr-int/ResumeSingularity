@@ -286,11 +286,39 @@ test('21. индикатор заполненности учитывает то�
     };
     assert.deepEqual(requestFormCompletion(scheduled), { completed: 1, total: 7, percent: 14 });
 
-    assert.deepEqual(requestFormCompletion(validFullForm()), { completed: 6, total: 6, percent: 100 });
+    assert.deepEqual(requestFormCompletion(validFullForm()), { completed: 8, total: 8, percent: 100 });
     assert.deepEqual(
         requestFormCompletion(validFullForm(), { requireCompanyName: true }),
-        { completed: 7, total: 7, percent: 100 },
+        { completed: 9, total: 9, percent: 100 },
     );
+});
+
+test('21a. индикатор заполненности реагирует на переключатель оплаты', () => {
+    const withoutPaymentTerms = {
+        ...validFullForm(),
+        paid: true,
+        payPeriod: '',
+        salaryTax: '',
+    };
+    assert.deepEqual(
+        requestFormCompletion(withoutPaymentTerms),
+        { completed: 6, total: 8, percent: 75 },
+    );
+
+    assert.deepEqual(
+        requestFormCompletion({ ...withoutPaymentTerms, paid: false }),
+        { completed: 6, total: 6, percent: 100 },
+    );
+
+    const blankPaid = { ...emptyRequestForm(), studentCount: '', paid: true };
+    assert.deepEqual(requestFormCompletion(blankPaid), { completed: 0, total: 8, percent: 0 });
+
+    const filledPaid = {
+        ...blankPaid,
+        payPeriod: 'HOUR',
+        salaryTax: 'NET',
+    };
+    assert.deepEqual(requestFormCompletion(filledPaid), { completed: 2, total: 8, percent: 25 });
 });
 
 test('22. payPeriod=PROJECT требует проектный формат сотрудничества', () => {

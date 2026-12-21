@@ -230,6 +230,11 @@ export function requestFormCompletion(form, { requireCompanyName = false } = {})
     checks.push(Number.isInteger(studentCount) && studentCount >= 1);
     checks.push(idsFrom(source.specialityIds).length > 0);
     checks.push(idsFrom(source.cityIds).length > 0);
+    const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
+    if (paid) {
+        checks.push(hasEnumValue(PAY_PERIOD, source.payPeriod));
+        checks.push(hasEnumValue(SALARY_TAX, source.salaryTax));
+    }
     if (source.publishMode === 'scheduled') {
         checks.push(isValidFutureOrToday(source.publishedFrom));
     }
