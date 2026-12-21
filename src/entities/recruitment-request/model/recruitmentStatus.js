@@ -38,6 +38,24 @@ export const WEEKLY_LOAD = {
     H40_PLUS: '40+ ч/нед',
 };
 
+export const PAY_PERIOD = {
+    HOUR: 'В час',
+    DAY: 'В день',
+    MONTH: 'В месяц',
+    PROJECT: 'За проект',
+};
+
+export const SALARY_TAX = {
+    GROSS: 'До вычета налогов',
+    NET: 'На руки',
+};
+
+/** Оплата за проект допускается только в проектном формате сотрудничества. */
+export const PROJECT_COOPERATION_FORMAT = 'SEMESTER_PROJECT';
+
+export const isProjectCooperationFormat = (value) =>
+    String(value ?? '').trim() === PROJECT_COOPERATION_FORMAT;
+
 export function labelOf(map, key, fallback = 'Не указано') {
     if (key == null || key === '') return fallback;
     return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : String(key);

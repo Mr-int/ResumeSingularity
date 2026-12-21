@@ -891,12 +891,21 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                     className="registerForm__emailStatus registerForm__emailStatus--taken"
                     role="alert"
                 >
-                    <span>Почта уже зарегистрирована</span>
-                    <span className="registerForm__emailLinks">
-                        <Link to="/login" replace className="registerForm__emailLink">Войти</Link>
-                        <span className="registerForm__emailLinkSep" aria-hidden="true">·</span>
-                        <Link to="/forgot-password" replace className="registerForm__emailLink">Восстановить пароль</Link>
-                    </span>
+                    <div className="registerForm__emailStatusHead">
+                        <span className="registerForm__emailStatusBadge" aria-hidden="true">!</span>
+                        <span className="registerForm__emailStatusTitle">Почта уже зарегистрирована</span>
+                    </div>
+                    <p className="registerForm__emailStatusText">
+                        Аккаунт с этой почтой уже существует. Войдите или восстановите пароль.
+                    </p>
+                    <div className="registerForm__emailLinks">
+                        <Link to="/login" replace className="registerForm__emailLink registerForm__emailLink--primary">
+                            Войти
+                        </Link>
+                        <Link to="/forgot-password" replace className="registerForm__emailLink registerForm__emailLink--secondary">
+                            Восстановить пароль
+                        </Link>
+                    </div>
                 </div>
             );
         }

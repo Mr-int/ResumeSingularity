@@ -32,6 +32,8 @@ const fullForm = () => ({
     skillIds: [3, 3, 4],
     paid: true,
     salary: '120000',
+    payPeriod: 'MONTH',
+    salaryTax: 'GROSS',
     paperwork: 'LABOR_CODE',
     engagement: 'PART_TIME',
     weeklyLoad: 'H20_TO_39',
@@ -49,6 +51,8 @@ test('10. черновик можно сохранить незаполненн�
     assert.deepEqual(payload.skillIds, []);
     assert.equal(payload.paid, false);
     assert.equal(payload.salary, null);
+    assert.equal(payload.payPeriod, null);
+    assert.equal(payload.salaryTax, null);
     assert.equal(payload.paperwork, null);
 });
 
@@ -70,6 +74,8 @@ test('12. черновик и публикация отправляют подт
     assert.deepEqual(payload.skillIds, [3, 4]);
     assert.equal(payload.paid, true);
     assert.equal(payload.salary, 120000);
+    assert.equal(payload.payPeriod, 'MONTH');
+    assert.equal(payload.salaryTax, 'GROSS');
     assert.equal(payload.paperwork, 'LABOR_CODE');
     assert.equal(payload.engagement, 'PART_TIME');
     assert.equal(payload.weeklyLoad, 'H20_TO_39');
@@ -100,6 +106,8 @@ test('14. форма заявки восстанавливает новые по
         skillIds: [3, 4],
         paid: true,
         salary: 90000,
+        payPeriod: 'HOUR',
+        salaryTax: 'NET',
         paperwork: 'SELF_EMPLOYED',
         engagement: 'PROJECT_WORK',
         weeklyLoad: 'UP_TO_10',
@@ -111,6 +119,8 @@ test('14. форма заявки восстанавливает новые по
     assert.equal(form.companyName, 'ООО Тест');
     assert.equal(form.paid, true);
     assert.equal(form.salary, '90000');
+    assert.equal(form.payPeriod, 'HOUR');
+    assert.equal(form.salaryTax, 'NET');
     assert.deepEqual(form.skillIds, [3, 4]);
     assert.equal(form.paperwork, 'SELF_EMPLOYED');
     assert.equal(form.engagement, 'PROJECT_WORK');
@@ -253,7 +263,59 @@ test('21. индикатор заполненности учитывает то�
     );
 });
 
-test('22. перепроверка после изменения возвращает только исправленные поля', () => {
+test('22. payPeriod=PROJECT требует проектный формат сотрудничества', () => {
+    const payload = payloadFromForm({
+        ...fullForm(),
+        payPeriod: 'PROJECT',
+        cooperationFormat: 'VACANCY',
+    });
+    assert.equal(payload.payPeriod, 'PROJECT');
+    assert.equal(payload.cooperationFormat, 'SEMESTER_PROJECT');
+
+    const draft = draftPayloadFromForm({
+        ...emptyRequestForm(),
+        payPeriod: 'PROJECT',
+        cooperationFormat: 'INTERNSHIP',
+    });
+    assert.equal(draft.cooperationFormat, 'SEMESTER_PROJECT');
+
+    const preserved = payloadFromForm({
+        ...fullForm(),
+        payPeriod: 'PROJECT',
+        cooperationFormat: 'SEMESTER_PROJECT',
+    });
+    assert.equal(preserved.cooperationFormat, 'SEMESTER_PROJECT');
+
+    const monthly = payloadFromForm({
+        ...fullForm(),
+        payPeriod: 'MONTH',
+        cooperationFormat: 'VACANCY',
+    });
+    assert.equal(monthly.cooperationFormat, 'VACANCY');
+});
+
+test('23. оплата форматируется с учётом периода и налога', async () => {
+    const { requestSalaryText } = await import('../src/entities/recruitment-request/lib/requestUtils.js');
+    assert.equal(
+        requestSalaryText({ paid: true, salary: 120000, payPeriod: 'MONTH', salaryTax: 'GROSS' }),
+        '120 000 ₽/мес · до вычета налогов',
+    );
+    assert.equal(
+        requestSalaryText({ paid: true, salary: 1000, payPeriod: 'HOUR', salaryTax: 'NET' }),
+        '1 000 ₽/час · на руки',
+    );
+    assert.equal(
+        requestSalaryText({ paid: true, salary: 50000, payPeriod: 'PROJECT' }),
+        '50 000 ₽/проект',
+    );
+    assert.equal(
+        requestSalaryText({ paid: true, salary: 50000 }),
+        '50 000 ₽/мес',
+    );
+    assert.equal(requestSalaryText({ paid: false, salary: 50000 }), 'Без оплаты');
+});
+
+test('24. перепроверка после изменения возвращает только исправленные поля', () => {
     const form = { ...emptyRequestForm(), studentCount: '' };
     const initial = validateRequestForm(form);
     assert.ok(initial.tasks);

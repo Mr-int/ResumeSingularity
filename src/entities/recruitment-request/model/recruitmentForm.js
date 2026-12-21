@@ -3,6 +3,7 @@
  * Здесь нет Vite-конфигурации и браузерных API — модуль можно проверять в Node.
  */
 import { localDateString } from '../../../shared/lib/dates.js';
+import { PROJECT_COOPERATION_FORMAT } from './recruitmentStatus.js';
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
@@ -246,6 +247,8 @@ export function emptyRequestForm() {
         skillIds: [],
         paid: false,
         salary: '',
+        payPeriod: '',
+        salaryTax: '',
         paperwork: '',
         engagement: '',
         weeklyLoad: '',
@@ -278,6 +281,8 @@ export function formFromRequest(row) {
         skillIds: idsFrom(row?.skillIds),
         paid: row?.paid === true,
         salary: row?.salary == null ? '' : String(row.salary),
+        payPeriod: row?.payPeriod ?? '',
+        salaryTax: row?.salaryTax ?? '',
         paperwork: row?.paperwork ?? '',
         engagement: row?.engagement ?? '',
         weeklyLoad: row?.weeklyLoad ?? '',
@@ -347,6 +352,12 @@ function buildPayload(source, { draft, requireCompanyName = false }) {
     }
 
     const enumOrNull = (value) => String(value ?? '').trim() || null;
+    const payPeriod = enumOrNull(source.payPeriod);
+    let cooperationFormat = enumOrNull(source.cooperationFormat);
+    // Оплата за проект возможна только в проектном формате сотрудничества.
+    if (payPeriod === 'PROJECT' && cooperationFormat !== PROJECT_COOPERATION_FORMAT) {
+        cooperationFormat = PROJECT_COOPERATION_FORMAT;
+    }
 
     return {
         // Название компании. Для работодателя сервер подставляет его из профиля,
@@ -356,7 +367,7 @@ function buildPayload(source, { draft, requireCompanyName = false }) {
         qualificationRequirements: qualificationRequirements || null,
         workConditions: workConditions || null,
         studentCount,
-        cooperationFormat: enumOrNull(source.cooperationFormat),
+        cooperationFormat,
         readyToRequestStudents,
         scheduleNote: optionalText(source.scheduleNote),
         extraInfo: optionalText(source.extraInfo),
@@ -367,6 +378,8 @@ function buildPayload(source, { draft, requireCompanyName = false }) {
         skillIds,
         paid,
         salary,
+        payPeriod,
+        salaryTax: enumOrNull(source.salaryTax),
         paperwork: enumOrNull(source.paperwork),
         engagement: enumOrNull(source.engagement),
         weeklyLoad: enumOrNull(source.weeklyLoad),

@@ -1,4 +1,4 @@
-import { COOPERATION_FORMAT, ENGAGEMENT, REQUEST_STATUS, RESPONSE_STATUS, labelOf, namesById } from '../model/recruitmentStatus.js';
+import { COOPERATION_FORMAT, ENGAGEMENT, REQUEST_STATUS, RESPONSE_STATUS, SALARY_TAX, labelOf, namesById } from '../model/recruitmentStatus.js';
 
 
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -107,16 +107,30 @@ export function deadlineText(request) {
 
 const formatSalaryAmount = (value) => String(Math.trunc(Number(value))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
+const SALARY_PERIOD_SUFFIX = {
+    HOUR: 'час',
+    DAY: 'день',
+    MONTH: 'мес',
+    PROJECT: 'проект',
+};
+
+export function requestSalaryText(request) {
+    if (request?.paid !== true) return 'Без оплаты';
+    const hasSalaryValue = request?.salary != null && String(request.salary).trim() !== '';
+    const amount = Number(request?.salary);
+    if (!hasSalaryValue || !Number.isFinite(amount) || amount < 0) return '';
+    const suffix = SALARY_PERIOD_SUFFIX[request?.payPeriod] || SALARY_PERIOD_SUFFIX.MONTH;
+    const tax = request?.salaryTax ? labelOf(SALARY_TAX, request.salaryTax, '') : '';
+    const salary = `${formatSalaryAmount(amount)} ₽/${suffix}`;
+    return tax ? `${salary} · ${tax.toLowerCase()}` : salary;
+}
+
 /** Верхняя строка метаданных карточки предложения: формат, город, занятость, оплата. */
 export function jobPrimaryMeta(request, cities = []) {
     const cityNames = namesById(request?.cityIds, cities);
     const city = cityNames !== '—' ? cityNames : String(request?.city || '').trim();
     const workFormat = String(request?.workFormat || request?.format || '').trim();
-    const hasSalaryValue = request?.salary != null && String(request.salary).trim() !== '';
-    const salaryAmount = Number(request?.salary);
-    const salary = request?.paid === true && hasSalaryValue && Number.isFinite(salaryAmount) && salaryAmount >= 0
-        ? `${formatSalaryAmount(salaryAmount)} ₽/мес`
-        : request?.paid === true ? '' : 'Без оплаты';
+    const salary = requestSalaryText(request);
 
     const parts = [
         request?.cooperationFormat ? labelOf(COOPERATION_FORMAT, request.cooperationFormat, '') : '',

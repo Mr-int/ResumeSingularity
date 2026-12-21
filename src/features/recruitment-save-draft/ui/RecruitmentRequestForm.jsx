@@ -1,5 +1,13 @@
 import { useId } from 'react';
-import { COOPERATION_FORMAT, ENGAGEMENT, PAPERWORK, WEEKLY_LOAD } from '../../../entities/recruitment-request/index.js';
+import {
+    COOPERATION_FORMAT,
+    ENGAGEMENT,
+    PAPERWORK,
+    PAY_PERIOD,
+    PROJECT_COOPERATION_FORMAT,
+    SALARY_TAX,
+    WEEKLY_LOAD,
+} from '../../../entities/recruitment-request/index.js';
 import { DateTimePicker } from '../../../entities/recruitment-request/index.js';
 import { requestFormCompletion } from '../../../entities/recruitment-request/index.js';
 import './requestForm.css';
@@ -65,6 +73,9 @@ const RecruitmentRequestForm = ({
         required = false,
         placeholder = 'Не указано',
         extraHint = '',
+        hint = '',
+        fieldDisabled = false,
+        onChange = null,
     } = {}) => (
         <div className="requestForm__field">
             <label className="requestForm__label" htmlFor={fieldId(name)}>
@@ -75,11 +86,17 @@ const RecruitmentRequestForm = ({
             <div className="requestForm__selectWrap">
                 <select
                     id={fieldId(name)}
-                    disabled={disabled}
+                    disabled={disabled || fieldDisabled}
                     value={form[name] ?? ''}
                     aria-invalid={errors[name] ? 'true' : undefined}
                     aria-describedby={errors[name] ? fieldErrorId(name) : undefined}
-                    onChange={(event) => set({ [name]: event.target.value })}
+                    onChange={(event) => {
+                        if (onChange) {
+                            onChange(event.target.value);
+                            return;
+                        }
+                        set({ [name]: event.target.value });
+                    }}
                 >
                     <option value="">{placeholder}</option>
                     {Object.entries(options).map(([id, optionLabel]) => (
@@ -88,9 +105,15 @@ const RecruitmentRequestForm = ({
                 </select>
                 <span className="requestForm__chevron" aria-hidden="true" />
             </div>
+            {hint ? <span className="requestForm__optional">{hint}</span> : null}
             {fieldError(name)}
         </div>
     );
+
+    const salaryPeriodUnits = { HOUR: 'час', DAY: 'день', MONTH: 'мес', PROJECT: 'проект' };
+    const salaryLabel = form.payPeriod && salaryPeriodUnits[form.payPeriod]
+        ? `Зарплата, ₽/${salaryPeriodUnits[form.payPeriod]}`
+        : 'Зарплата, ₽';
 
     const chipGroup = (name, label, items, selected) => (
         <div className="requestForm__field">
@@ -163,7 +186,18 @@ const RecruitmentRequestForm = ({
                                 {fieldError('companyName')}
                             </div>
 
-                            {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}
+                            {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT, {
+                                hint: form.payPeriod === 'PROJECT'
+                                    ? 'Для оплаты за проект используется формат «Проект на семестр».'
+                                    : '',
+                                onChange: (value) => {
+                                    const patch = { cooperationFormat: value };
+                                    if (form.payPeriod === 'PROJECT' && value !== PROJECT_COOPERATION_FORMAT) {
+                                        patch.payPeriod = '';
+                                    }
+                                    set(patch);
+                                },
+                            })}
 
                             <div className="requestForm__field">
                                 <label className="requestForm__label" htmlFor={fieldId('count')}>
@@ -286,27 +320,46 @@ const RecruitmentRequestForm = ({
                                         onClick={() => set({
                                             paid: !paid,
                                             salary: !paid ? form.salary : '',
+                                            payPeriod: !paid ? form.payPeriod : '',
+                                            salaryTax: !paid ? form.salaryTax : '',
                                         })}
                                     />
                                     <span>Оплачивается</span>
                                 </div>
                             </div>
-                            <div className="requestForm__field">
-                                <label className="requestForm__label" htmlFor={fieldId('salary')}>
-                                    Зарплата, ₽
-                                </label>
-                                <input
-                                    id={fieldId('salary')}
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    disabled={disabled || !paid}
-                                    value={form.salary ?? ''}
-                                    aria-invalid={errors.salary ? 'true' : undefined}
-                                    aria-describedby={errors.salary ? fieldErrorId('salary') : undefined}
-                                    onChange={(event) => set({ salary: event.target.value })}
-                                />
-                                {fieldError('salary')}
+                            <div className="requestForm__row requestForm__row--three">
+                                <div className="requestForm__field">
+                                    <label className="requestForm__label" htmlFor={fieldId('salary')}>
+                                        {salaryLabel}
+                                    </label>
+                                    <input
+                                        id={fieldId('salary')}
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        disabled={disabled || !paid}
+                                        value={form.salary ?? ''}
+                                        aria-invalid={errors.salary ? 'true' : undefined}
+                                        aria-describedby={errors.salary ? fieldErrorId('salary') : undefined}
+                                        onChange={(event) => set({ salary: event.target.value })}
+                                    />
+                                    {fieldError('salary')}
+                                </div>
+                                {selectField('payPeriod', 'Период оплаты', PAY_PERIOD, {
+                                    placeholder: 'Не указан',
+                                    fieldDisabled: !paid,
+                                    onChange: (value) => {
+                                        const patch = { payPeriod: value };
+                                        if (value === 'PROJECT') {
+                                            patch.cooperationFormat = PROJECT_COOPERATION_FORMAT;
+                                        }
+                                        set(patch);
+                                    },
+                                })}
+                                {selectField('salaryTax', 'Налогообложение', SALARY_TAX, {
+                                    placeholder: 'Не указано',
+                                    fieldDisabled: !paid,
+                                })}
                             </div>
                             {selectField('weeklyLoad', 'Нагрузка в неделю', WEEKLY_LOAD)}
                             {selectField('paperwork', 'Оформление', PAPERWORK)}

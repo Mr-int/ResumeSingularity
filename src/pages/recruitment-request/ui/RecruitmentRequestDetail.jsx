@@ -8,27 +8,17 @@ import {
     deadlineText,
     labelOf,
     namesById,
+    requestSalaryText,
     requestStatusMeta,
     requestTitle,
 } from '../../../entities/recruitment-request/index.js';
 import { PencilIcon } from './requestDetailIcons.jsx';
 import { RequestActionsMenu, RequestStudentsPanel } from './RequestDetailPanels.jsx';
 
-const formatSalaryAmount = (value) => String(Math.trunc(Number(value))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-
-const salaryText = (request) => {
-    if (request?.paid !== true) return 'Без оплаты';
-    const amount = Number(request?.salary);
-    if (request?.salary == null || String(request.salary).trim() === '' || !Number.isFinite(amount) || amount < 0) {
-        return '';
-    }
-    return `${formatSalaryAmount(amount)} ₽/мес`;
-};
-
 const requestMetaParts = (request, cities) => {
     const cityNames = namesById(request.cityIds, cities);
     return [
-        salaryText(request),
+        requestSalaryText(request),
         request.cooperationFormat ? labelOf(COOPERATION_FORMAT, request.cooperationFormat, '') : '',
         cityNames !== '—' ? cityNames : '',
         request.workFormat ? labelOf(WORK_FORMATS, request.workFormat, '') : '',

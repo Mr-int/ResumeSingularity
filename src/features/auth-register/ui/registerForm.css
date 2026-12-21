@@ -225,7 +225,50 @@
 }
 
 .registerForm__emailStatus--taken {
-    color: #f87171;
+    margin: 2px 0 4px;
+    padding: 12px 14px;
+    gap: 8px;
+    border: 1px solid rgba(248, 113, 113, 0.28);
+    border-radius: 14px;
+    background:
+        linear-gradient(135deg, rgba(233, 90, 87, 0.16) 0%, rgba(0, 0, 0, 0.35) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    color: #ffffff;
+}
+
+.registerForm__emailStatusHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.registerForm__emailStatusBadge {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(248, 113, 113, 0.2);
+    color: #ff9b98;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.registerForm__emailStatusTitle {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.registerForm__emailStatusText {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 11.5px;
+    line-height: 1.4;
 }
 
 .registerForm__emailStatusIcon {
@@ -239,16 +282,43 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    margin-top: 2px;
 }
 
 .registerForm__emailLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
     color: #80ACFF;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    transition: color 0.2s;
+    font-size: 12px;
+    line-height: 1.25;
+    text-decoration: none;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
 
-.registerForm__emailLink:hover {
+.registerForm__emailLink--primary {
+    background: #ffffff;
+    color: #161616;
+    font-weight: 500;
+}
+
+.registerForm__emailLink--primary:hover {
+    background: #f0f0f0;
+    color: #000000;
+}
+
+.registerForm__emailLink--secondary {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.registerForm__emailLink--secondary:hover {
+    border-color: rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.09);
     color: #ffffff;
 }
 
@@ -742,6 +812,11 @@
 
     .registerForm__emailStatus {
         margin-left: 52px;
+    }
+
+    .registerForm__emailStatus--taken {
+        margin-left: 0;
+        padding: 11px 12px;
     }
 
     .registerForm__emailIcon {
