@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { clearRegistrationDraft, clearServerSessionBeforeLogin, confirmEmail, EMAIL_CONFIRMATION_EMAIL_KEY, EMAIL_CONFIRMATION_PENDING_KEY, fetchAuthMe, isRegistrationPendingForRole, REGISTRATION_PENDING_ROLE_KEY, REGISTRATION_USERNAME_KEY, registerRecruiter, registerStudent, resendEmailConfirmation } from '../../../entities/session/index.js';
+import { Link } from 'react-router-dom';
+import { checkEmailAvailability, clearRegistrationDraft, clearServerSessionBeforeLogin, confirmEmail, EMAIL_CONFIRMATION_EMAIL_KEY, EMAIL_CONFIRMATION_PENDING_KEY, fetchAuthMe, getCachedEmailAvailability, isRegistrationPendingForRole, REGISTRATION_PENDING_ROLE_KEY, REGISTRATION_USERNAME_KEY, registerRecruiter, registerStudent, resendEmailConfirmation } from '../../../entities/session/index.js';
 import { formatRuPhoneInput, normalizePhoneNumber } from '../../../shared/lib/phone.js';
+import { EMAIL_CHECK_DEBOUNCE_MS, normalizeEmailForCheck } from '../../../shared/lib/emailAvailability.js';
 import { isEmailTakenError, isUsernameTakenError, isValidEmail, recruiterUsername, usernameFromName, usernameWithSuffix } from '../../../shared/lib/registrationIdentity.js';
 import { completeStudentRegistration } from '../../../entities/student/index.js';
 import { filterCityNames } from '../../../shared/api/cities.js';
@@ -47,6 +49,10 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
     /** После 204 complete-registration кнопку блокируем (повтор шлёт письмо снова). */
     const [registrationCompleted, setRegistrationCompleted] = useState(false);
     const [emailTouched, setEmailTouched] = useState(false);
+    const [emailStatus, setEmailStatus] = useState('idle');
+    const emailCheckTimerRef = useRef(null);
+    const emailCheckAbortRef = useRef(null);
+    const emailCheckSeqRef = useRef(0);
     const [showPassword, setShowPassword] = useState(false);
     const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
     const [assignedUsername, setAssignedUsername] = useState(
@@ -142,10 +148,44 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
     };
 
     useEffect(() => {
-        return () => clearMessageTimers();
+        return () => {
+            clearMessageTimers();
+            if (emailCheckTimerRef.current) {
+                clearTimeout(emailCheckTimerRef.current);
+                emailCheckTimerRef.current = null;
+            }
+            if (emailCheckAbortRef.current) {
+                emailCheckAbortRef.current.abort();
+                emailCheckAbortRef.current = null;
+            }
+        };
     }, []);
 
+    useEffect(() => {
+        if (step === 1) return;
+        if (emailCheckTimerRef.current) {
+            clearTimeout(emailCheckTimerRef.current);
+            emailCheckTimerRef.current = null;
+        }
+        if (emailCheckAbortRef.current) {
+            emailCheckAbortRef.current.abort();
+            emailCheckAbortRef.current = null;
+        }
+        emailCheckSeqRef.current += 1;
+        setEmailStatus('idle');
+    }, [step]);
+
     const startFresh = async () => {
+        if (emailCheckTimerRef.current) {
+            clearTimeout(emailCheckTimerRef.current);
+            emailCheckTimerRef.current = null;
+        }
+        if (emailCheckAbortRef.current) {
+            emailCheckAbortRef.current.abort();
+            emailCheckAbortRef.current = null;
+        }
+        emailCheckSeqRef.current += 1;
+        setEmailStatus('idle');
         clearRegistrationDraft();
         await clearServerSessionBeforeLogin().catch(() => {});
         setStudentAccountCreated(false);
@@ -190,14 +230,117 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         setStep(isStudent ? 4 : 5);
     };
 
-    const emailErrorText = (value = formData.email) => {
+    const emailValidationError = (value = formData.email) => {
         const email = String(value || '').trim();
         if (!email) return 'Введите email';
         if (!isValidEmail(email)) return 'Введите корректный email';
-        if (readTakenEmails().has(email.toLowerCase())) {
-            return 'Эта почта уже используется';
-        }
         return '';
+    };
+
+    const cancelEmailCheck = () => {
+        if (emailCheckTimerRef.current) {
+            clearTimeout(emailCheckTimerRef.current);
+            emailCheckTimerRef.current = null;
+        }
+        if (emailCheckAbortRef.current) {
+            emailCheckAbortRef.current.abort();
+            emailCheckAbortRef.current = null;
+        }
+        emailCheckSeqRef.current += 1;
+    };
+
+    const runEmailCheck = async (rawEmail) => {
+        const email = String(rawEmail || '').trim();
+        if (!email || !isValidEmail(email)) {
+            setEmailStatus('idle');
+            return 'idle';
+        }
+
+        const normalized = normalizeEmailForCheck(email);
+        if (readTakenEmails().has(normalized)) {
+            setEmailStatus('taken');
+            return 'taken';
+        }
+
+        const cached = getCachedEmailAvailability(email);
+        if (cached !== null) {
+            const status = cached ? 'taken' : 'available';
+            setEmailStatus(status);
+            return status;
+        }
+
+        if (emailCheckAbortRef.current) {
+            emailCheckAbortRef.current.abort();
+        }
+        const seq = ++emailCheckSeqRef.current;
+        const controller = new AbortController();
+        emailCheckAbortRef.current = controller;
+        setEmailStatus('checking');
+
+        try {
+            const result = await checkEmailAvailability(email, { signal: controller.signal });
+            if (seq !== emailCheckSeqRef.current || controller.signal.aborted) {
+                return 'stale';
+            }
+            if (result.taken) {
+                rememberTakenEmail(email);
+                setEmailStatus('taken');
+                return 'taken';
+            }
+            setEmailStatus('available');
+            return 'available';
+        } catch (err) {
+            if (seq !== emailCheckSeqRef.current || controller.signal.aborted || err?.name === 'AbortError') {
+                return 'stale';
+            }
+            setEmailStatus('error');
+            return 'error';
+        } finally {
+            if (emailCheckAbortRef.current === controller) {
+                emailCheckAbortRef.current = null;
+            }
+        }
+    };
+
+    const scheduleEmailCheck = (rawEmail, { immediate = false } = {}) => {
+        if (emailCheckTimerRef.current) {
+            clearTimeout(emailCheckTimerRef.current);
+            emailCheckTimerRef.current = null;
+        }
+        if (emailCheckAbortRef.current) {
+            emailCheckAbortRef.current.abort();
+            emailCheckAbortRef.current = null;
+        }
+        emailCheckSeqRef.current += 1;
+
+        const email = String(rawEmail || '').trim();
+        if (!email || !isValidEmail(email)) {
+            setEmailStatus('idle');
+            return;
+        }
+
+        const normalized = normalizeEmailForCheck(email);
+        if (readTakenEmails().has(normalized)) {
+            setEmailStatus('taken');
+            return;
+        }
+
+        const cached = getCachedEmailAvailability(email);
+        if (cached !== null) {
+            setEmailStatus(cached ? 'taken' : 'available');
+            return;
+        }
+
+        setEmailStatus('idle');
+        if (immediate) {
+            runEmailCheck(email);
+            return;
+        }
+
+        emailCheckTimerRef.current = setTimeout(() => {
+            emailCheckTimerRef.current = null;
+            runEmailCheck(email);
+        }, EMAIL_CHECK_DEBOUNCE_MS);
     };
 
     const handleChange = (e) => {
@@ -216,15 +359,20 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         if (name === 'email') {
             setEmailTouched(true);
             const trimmed = String(nextValue || '').trim();
-            if (!trimmed) {
-                setError('Введите email');
-            } else if (!isValidEmail(trimmed)) {
-                setError('Введите корректный email');
-            } else if (readTakenEmails().has(trimmed.toLowerCase())) {
-                setError('Эта почта уже используется');
+            const validation = emailValidationError(trimmed);
+            if (validation) {
+                cancelEmailCheck();
+                setEmailStatus('idle');
+                setError(validation);
+            } else if (readTakenEmails().has(normalizeEmailForCheck(trimmed))) {
+                cancelEmailCheck();
+                setEmailStatus('taken');
+                setError('');
+                clearMessage();
             } else {
                 setError('');
                 clearMessage();
+                scheduleEmailCheck(trimmed, { immediate: false });
             }
             return;
         }
@@ -235,14 +383,17 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
 
     const handleEmailBlur = () => {
         setEmailTouched(true);
-        const msg = emailErrorText();
-        if (msg) {
-            setError(msg);
-            showMessage(msg);
+        const validation = emailValidationError();
+        if (validation) {
+            cancelEmailCheck();
+            setEmailStatus('idle');
+            setError(validation);
+            showMessage(validation);
             return;
         }
         setError('');
         clearMessage();
+        scheduleEmailCheck(formData.email, { immediate: true });
     };
 
     const registerWithFreeUsername = async (base, submit) => {
@@ -309,6 +460,8 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
             const message = humanizeRegisterError(err);
             if (isEmailTakenError(err)) {
                 rememberTakenEmail(email);
+                setEmailTouched(true);
+                setEmailStatus('taken');
                 setStep(1);
             }
             setError(message);
@@ -354,6 +507,8 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
             const message = humanizeRegisterError(err);
             if (isEmailTakenError(err)) {
                 rememberTakenEmail(formData.email);
+                setEmailTouched(true);
+                setEmailStatus('taken');
                 setStep(1);
             }
             setError(message);
@@ -540,18 +695,38 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         focusCodeInput(lastIndex);
     };
 
-    const handleNextStep = () => {
+    const handleNextStep = async () => {
         setError('');
         clearMessage();
 
-        if (!isStudent) {
-            if (step === 1) {
-                setEmailTouched(true);
-                const msg = emailErrorText();
-                if (msg) { setErrorAndShow(msg); return; }
-                setStep(2);
+        if (step === 1) {
+            setEmailTouched(true);
+            const msg = emailValidationError();
+            if (msg) {
+                cancelEmailCheck();
+                setEmailStatus('idle');
+                setErrorAndShow(msg);
                 return;
             }
+
+            const normalized = normalizeEmailForCheck(formData.email);
+            if (readTakenEmails().has(normalized) || emailStatus === 'taken') {
+                setEmailStatus('taken');
+                return;
+            }
+
+            if (emailCheckTimerRef.current) {
+                clearTimeout(emailCheckTimerRef.current);
+                emailCheckTimerRef.current = null;
+            }
+            const status = await runEmailCheck(formData.email);
+            if (status === 'taken') return;
+            if (status === 'idle' || status === 'stale') return;
+            setStep(2);
+            return;
+        }
+
+        if (!isStudent) {
             if (step === 2) {
                 if (!formData.firstName.trim() || !formData.lastName.trim()) {
                     setErrorAndShow('Заполните имя и фамилию');
@@ -593,14 +768,6 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         }
 
         if (step === 0) return;
-
-        if (step === 1) {
-            setEmailTouched(true);
-            const msg = emailErrorText();
-            if (msg) { setErrorAndShow(msg); return; }
-            setStep(2);
-            return;
-        }
 
         if (step === 2) {
             if (!formData.firstName.trim() || !formData.lastName.trim()) {
@@ -677,9 +844,119 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         setStep((prev) => prev - 1);
     };
 
+    const hasEmailInputError = () =>
+        Boolean((emailTouched && emailValidationError()) || emailStatus === 'taken' || (error && step === 1));
+
     const emailInputClass = () => {
-        const invalid = emailTouched && Boolean(emailErrorText());
-        return 'registerForm__emailInput' + (invalid || (error && step === 1) ? ' registerForm__emailInput--error' : '');
+        const base = 'registerForm__emailInput';
+        if (hasEmailInputError()) return `${base} registerForm__emailInput--error`;
+        if (emailStatus === 'available') return `${base} registerForm__emailInput--available`;
+        if (emailStatus === 'checking') return `${base} registerForm__emailInput--checking`;
+        if (emailStatus === 'error') return `${base} registerForm__emailInput--unverified`;
+        return base;
+    };
+
+    const renderEmailStatus = () => {
+        if (emailStatus === 'checking') {
+            return (
+                <div
+                    id="registerForm-email-status"
+                    className="registerForm__emailStatus registerForm__emailStatus--checking"
+                    role="status"
+                    aria-live="polite"
+                >
+                    Проверяем почту…
+                </div>
+            );
+        }
+
+        if (emailStatus === 'available') {
+            return (
+                <div
+                    id="registerForm-email-status"
+                    className="registerForm__emailStatus registerForm__emailStatus--available"
+                    role="status"
+                    aria-live="polite"
+                >
+                    <span className="registerForm__emailStatusIcon" aria-hidden="true">✓</span>
+                    <span>Свободна</span>
+                </div>
+            );
+        }
+
+        if (emailStatus === 'taken') {
+            return (
+                <div
+                    id="registerForm-email-status"
+                    className="registerForm__emailStatus registerForm__emailStatus--taken"
+                    role="alert"
+                >
+                    <span>Почта уже зарегистрирована</span>
+                    <span className="registerForm__emailLinks">
+                        <Link to="/login" replace className="registerForm__emailLink">Войти</Link>
+                        <span className="registerForm__emailLinkSep" aria-hidden="true">·</span>
+                        <Link to="/forgot-password" replace className="registerForm__emailLink">Восстановить пароль</Link>
+                    </span>
+                </div>
+            );
+        }
+
+        if (emailStatus === 'error') {
+            return (
+                <div
+                    id="registerForm-email-status"
+                    className="registerForm__emailStatus registerForm__emailStatus--error"
+                    role="status"
+                    aria-live="polite"
+                >
+                    Не удалось проверить
+                </div>
+            );
+        }
+
+        return <div id="registerForm-email-status" className="registerForm__emailStatus" aria-live="polite" />;
+    };
+
+    const renderEmailStep = () => {
+        const emailDisabled = loading || studentAccountCreated || recruiterAccountCreated;
+        return (
+            <>
+                <h2 className="registerForm__heading">Регистрация</h2>
+                <p className="registerForm__subheading">
+                    Введите почту для аккаунта
+                </p>
+                <div className="registerForm__emailField">
+                    <div className="registerForm__emailRow">
+                        <div className="registerForm__emailIcon" aria-hidden="true">
+                            <img src={EmailIcon} alt="" className="registerForm__emailIconImg" />
+                        </div>
+                        <div className="registerForm__emailControl">
+                            <input
+                                id="registerForm-email"
+                                type="email"
+                                name="email"
+                                autoComplete="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                onBlur={handleEmailBlur}
+                                placeholder="youremail@example.com"
+                                disabled={emailDisabled}
+                                className={emailInputClass()}
+                                aria-invalid={hasEmailInputError() ? 'true' : undefined}
+                                aria-describedby="registerForm-email-status"
+                            />
+                            {emailStatus === 'checking' ? (
+                                <span className="registerForm__emailSpinner" aria-hidden="true" />
+                            ) : null}
+                            {emailStatus === 'available' ? (
+                                <span className="registerForm__emailCheckMark" aria-hidden="true">✓</span>
+                            ) : null}
+                        </div>
+                    </div>
+                    {renderEmailStatus()}
+                </div>
+            </>
+        );
     };
 
     const renderRecruiterCityField = () => {
@@ -712,31 +989,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         if (!isStudent) {
             switch (step) {
                 case 1:
-                    return (
-                        <>
-                            <h2 className="registerForm__heading">Регистрация</h2>
-                            <p className="registerForm__subheading">
-                                Введите почту для аккаунта
-                            </p>
-                            <div className="registerForm__emailRow">
-                                <div className="registerForm__emailIcon" aria-hidden="true">
-                                    <img src={EmailIcon} alt="" className="registerForm__emailIconImg" />
-                                </div>
-                                <input
-                                    id="registerForm-email"
-                                    type="email"
-                                    name="email"
-                                    autoComplete="email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    onBlur={handleEmailBlur}
-                                    placeholder="youremail@example.com"
-                                    disabled={loading}
-                                    className={emailInputClass()}
-                                />
-                            </div>
-                        </>
-                    );
+                    return renderEmailStep();
                 case 2:
                     return (
                         <>
@@ -862,31 +1115,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
 
         switch (step) {
             case 1:
-                return (
-                    <>
-                        <h2 className="registerForm__heading">Регистрация</h2>
-                        <p className="registerForm__subheading">
-                            Введите почту для аккаунта
-                        </p>
-                        <div className="registerForm__emailRow">
-                            <div className="registerForm__emailIcon" aria-hidden="true">
-                                <img src={EmailIcon} alt="" className="registerForm__emailIconImg" />
-                            </div>
-                            <input
-                                id="registerForm-email"
-                                type="email"
-                                name="email"
-                                autoComplete="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                onBlur={handleEmailBlur}
-                                placeholder="youremail@example.com"
-                                disabled={loading || studentAccountCreated}
-                                className={emailInputClass()}
-                            />
-                        </div>
-                    </>
-                );
+                return renderEmailStep();
             case 2:
                 return (
                     <>
@@ -1111,6 +1340,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                     onSubmit={(event) => {
                         event.preventDefault();
                         if (step === 0) return;
+                        if (step === 1 && emailStatus === 'taken') return;
                         handleNextStep();
                     }}
                 >
@@ -1153,7 +1383,11 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                         <button
                             type="submit"
                             className="registerForm__primaryBtn"
-                            disabled={loading || (isStudent && step === 5 && registrationCompleted)}
+                            disabled={
+                                loading
+                                || (isStudent && step === 5 && registrationCompleted)
+                                || (step === 1 && emailStatus === 'taken')
+                            }
                         >
                             {primaryLabel()}
                         </button>

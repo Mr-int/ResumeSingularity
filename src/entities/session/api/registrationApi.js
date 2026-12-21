@@ -1,8 +1,33 @@
 import { API_BASE_URL } from '../../../shared/config/api.js';
 import { debug109Enabled, debugElapsed, debugStart, errorTypeOf, logDebug109 } from '../../../shared/lib/debug109/debug109.js';
+import { createEmailAvailabilityChecker } from '../../../shared/lib/emailAvailability.js';
 import { AUTH_FLAG_KEY } from '../model/keys.js';
 import { fetchAuthMe } from './authMeApi.js';
 import { parseAuthError } from './authHttp.js';
+
+/**
+ * POST /auth/check-email
+ * Публичная проверка занятости почты без побочных эффектов.
+ */
+export const checkEmail = async (email, { signal } = {}) => {
+    const response = await fetch(`${API_BASE_URL}auth/check-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+        signal,
+    });
+    if (!response.ok) {
+        throw await parseAuthError(response);
+    }
+    const data = await response.json();
+    return { taken: data?.taken === true };
+};
+
+const emailAvailability = createEmailAvailabilityChecker({ request: checkEmail });
+
+export const checkEmailAvailability = (email, options) => emailAvailability.check(email, options);
+export const getCachedEmailAvailability = (email) => emailAvailability.getCached(email);
+export const clearEmailAvailabilityCache = () => emailAvailability.clearCache();
 
 /**
  * POST /auth/register-student

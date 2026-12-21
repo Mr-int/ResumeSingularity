@@ -147,12 +147,113 @@
     text-align: center;
 }
 
+.registerForm__emailField {
+    width: 100%;
+    margin-bottom: 14px;
+}
+
 .registerForm__emailRow {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
-    margin-bottom: 14px;
+    margin-bottom: 8px;
+}
+
+.registerForm__emailField .registerForm__emailRow {
+    margin-bottom: 8px;
+}
+
+.registerForm__emailControl {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+}
+
+.registerForm__emailControl .registerForm__emailInput {
+    width: 100%;
+    padding-right: 42px;
+}
+
+.registerForm__emailSpinner {
+    position: absolute;
+    right: 14px;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-top-color: #80ACFF;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: registerFormEmailSpin 0.8s linear infinite;
+}
+
+.registerForm__emailCheckMark {
+    position: absolute;
+    right: 14px;
+    color: #34d399;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.registerForm__emailStatus {
+    min-height: 18px;
+    margin: 0 0 4px 54px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 12px;
+    line-height: 1.4;
+    font-family: 'StratosSemiLight', sans-serif;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.registerForm__emailStatus--available {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    color: #34d399;
+}
+
+.registerForm__emailStatus--checking,
+.registerForm__emailStatus--error {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.registerForm__emailStatus--taken {
+    color: #f87171;
+}
+
+.registerForm__emailStatusIcon {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.registerForm__emailLinks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.registerForm__emailLink {
+    color: #80ACFF;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    transition: color 0.2s;
+}
+
+.registerForm__emailLink:hover {
+    color: #ffffff;
+}
+
+.registerForm__emailLinkSep {
+    color: rgba(255, 255, 255, 0.35);
 }
 
 .registerForm__emailIcon {
@@ -209,6 +310,26 @@
     box-shadow: 0 0 0 1px #E95A57 inset !important;
 }
 
+.registerForm__emailInput--available,
+.registerForm__emailInput--available:hover,
+.registerForm__emailInput--available:focus,
+.registerForm__emailInput--available:active {
+    border-color: #34d399 !important;
+    box-shadow: 0 0 0 1px #34d399 inset !important;
+}
+
+.registerForm__emailInput--checking,
+.registerForm__emailInput--checking:hover,
+.registerForm__emailInput--checking:focus {
+    border-color: #80ACFF !important;
+}
+
+.registerForm__emailInput--unverified,
+.registerForm__emailInput--unverified:hover,
+.registerForm__emailInput--unverified:focus {
+    border-color: #6b7280 !important;
+}
+
 .registerForm__emailInput:-webkit-autofill,
 .registerForm__emailInput:-webkit-autofill:hover,
 .registerForm__emailInput:-webkit-autofill:focus,
@@ -226,6 +347,22 @@
 .registerForm__emailInput:-webkit-autofill:focus,
 .registerForm__emailInput:autofill:focus {
     border-color: #3b82f6 !important;
+}
+
+.registerForm__emailInput--available:-webkit-autofill,
+.registerForm__emailInput--available:-webkit-autofill:hover,
+.registerForm__emailInput--available:-webkit-autofill:focus,
+.registerForm__emailInput--available:autofill,
+.registerForm__emailInput--available:autofill:focus {
+    border-color: #34d399 !important;
+}
+
+.registerForm__emailInput--error:-webkit-autofill,
+.registerForm__emailInput--error:-webkit-autofill:hover,
+.registerForm__emailInput--error:-webkit-autofill:focus,
+.registerForm__emailInput--error:autofill,
+.registerForm__emailInput--error:autofill:focus {
+    border-color: #E95A57 !important;
 }
 
 .registerForm__emailInput::-ms-reveal,
@@ -557,6 +694,12 @@
     }
 }
 
+@keyframes registerFormEmailSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 @media (max-width: 480px) {
     .registerForm__overlay {
         padding: 12px;
@@ -590,7 +733,15 @@
 
     .registerForm__emailRow {
         gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .registerForm__emailField {
         margin-bottom: 14px;
+    }
+
+    .registerForm__emailStatus {
+        margin-left: 52px;
     }
 
     .registerForm__emailIcon {

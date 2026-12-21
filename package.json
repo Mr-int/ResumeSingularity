@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:demo": "vite --mode demo",
     "build": "vite build",
-    "test": "node --test tests/debug109.test.mjs tests/recruitmentForm.test.mjs tests/recruitmentRequestFilters.test.mjs",
+    "test": "node --test tests/debug109.test.mjs tests/recruitmentForm.test.mjs tests/recruitmentRequestFilters.test.mjs tests/emailAvailability.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

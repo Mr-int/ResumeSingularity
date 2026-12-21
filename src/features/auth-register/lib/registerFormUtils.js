@@ -107,7 +107,7 @@ export const humanizeRegisterError = (err) => {
         return formatCooldownMessage(getRegisterCooldownRemainingMs() || REGISTER_COOLDOWN_MS);
     }
     if (isEmailTakenError(err)) {
-        return 'Эта почта уже используется';
+        return 'Почта уже зарегистрирована';
     }
     return err?.message || 'Не удалось отправить данные';
 };
