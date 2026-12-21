@@ -5,6 +5,8 @@
     position: sticky;
     top: 0;
     z-index: 1000;
+    container-type: inline-size;
+    container-name: studentCreatorHeader;
 }
 
 .studentCreatorHeader__inner {
@@ -399,9 +401,16 @@
     background: #1E1D1D;
 }
 
-@media (max-width: 900px) {
+@container studentCreatorHeader (max-width: 940px) {
     .studentCreatorHeader__inner {
-        padding: 12px 16px;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 4px;
+        padding: 8px;
+    }
+
+    .studentCreatorHeader__logo {
+        grid-column: 1;
+        grid-row: 1;
     }
 
     .studentCreatorHeader__logoText {
@@ -409,23 +418,32 @@
     }
 
     .studentCreatorHeader__nav {
-        width: auto;
-        max-width: 100%;
-        flex: 1;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: stretch;
+        width: 100%;
+        max-width: none;
+        padding: 4px;
+        border-radius: 16px;
     }
 
     .studentCreatorHeader__navButton {
+        justify-content: flex-start;
+        padding: 0 10px;
         font-size: 12px;
-        padding: 0 6px;
+        text-align: start;
+    }
+
+    .studentCreatorHeader__actions {
+        grid-column: 3;
+        grid-row: 1;
     }
 }
 
 @media (max-width: 520px) {
-    .studentCreatorHeader__inner {
-        padding: 10px 12px;
-        gap: 10px;
-    }
-
     .studentCreatorHeader__logoShape {
         width: 72px;
         height: 24px;

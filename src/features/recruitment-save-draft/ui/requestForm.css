@@ -245,24 +245,172 @@
     line-height: 1.35;
 }
 
-.requestForm__selectWrap {
+.requestForm__select {
     position: relative;
-}
-
-.requestForm__selectWrap select {
     width: 100%;
+    min-width: 0;
 }
 
-.requestForm__chevron {
+.requestForm__select.is-open {
+    z-index: 60;
+}
+
+.requestForm__selectTrigger {
+    position: relative;
+    width: 100%;
+    height: 41px;
+    padding: 0 42px 0 24px;
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--requestForm-stroke);
+    border-radius: 8px;
+    background: transparent;
+    color: #ffffff;
+    font: inherit;
+    font-size: 14px;
+    letter-spacing: 0.28px;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+
+.requestForm__selectTrigger:hover:not(:disabled) {
+    border-color: #9aa2a8;
+}
+
+.requestForm__selectTrigger:focus-visible,
+.requestForm__select.is-open .requestForm__selectTrigger {
+    border-color: var(--requestForm-accent);
+    box-shadow: 0 0 0 1px rgba(180, 245, 235, 0.16);
+}
+
+.requestForm__selectTrigger[aria-invalid='true'] {
+    border-color: #ff8380;
+}
+
+.requestForm__selectTrigger:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.requestForm__selectValue {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.requestForm__selectValue--placeholder {
+    color: var(--requestForm-muted);
+}
+
+.requestForm__selectChevron {
     position: absolute;
-    right: 24px;
+    right: 22px;
     top: 50%;
-    width: 11px;
-    height: 11px;
-    border-right: 1px solid #9aa2a8;
-    border-bottom: 1px solid #9aa2a8;
+    width: 10px;
+    height: 10px;
+    border-right: 1.5px solid #9aa2a8;
+    border-bottom: 1.5px solid #9aa2a8;
     transform: translateY(-70%) rotate(45deg);
     pointer-events: none;
+    transition: transform 0.18s ease, border-color 0.16s ease;
+}
+
+.requestForm__select.is-open .requestForm__selectChevron {
+    transform: translateY(-25%) rotate(225deg);
+    border-color: var(--requestForm-accent);
+}
+
+.requestForm__selectMenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 240px;
+    padding: 6px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border: 1px solid #41464b;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #262829 0%, #1a1b1d 100%);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+    animation: requestFormSelectMenuIn 0.18s ease-out;
+    scrollbar-width: thin;
+    scrollbar-color: #41464b transparent;
+}
+
+.requestForm__selectMenu::-webkit-scrollbar {
+    width: 6px;
+}
+
+.requestForm__selectMenu::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #41464b;
+}
+
+@keyframes requestFormSelectMenuIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.requestForm__selectOption {
+    width: 100%;
+    min-height: 34px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffffff;
+    font: inherit;
+    font-size: 13px;
+    letter-spacing: 0.24px;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.requestForm__selectOption:hover,
+.requestForm__selectOption:focus,
+.requestForm__selectOption.is-active {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.requestForm__selectOption.is-selected {
+    background: rgba(180, 245, 235, 0.12);
+    color: var(--requestForm-accent);
+}
+
+.requestForm__selectOption--placeholder {
+    color: var(--requestForm-muted);
+}
+
+.requestForm__selectOption--placeholder.is-selected {
+    color: var(--requestForm-accent);
+}
+
+.requestForm__selectOptionCheck {
+    flex: 0 0 12px;
+    width: 12px;
+    height: 12px;
+    color: var(--requestForm-accent);
 }
 
 .requestForm__chips {

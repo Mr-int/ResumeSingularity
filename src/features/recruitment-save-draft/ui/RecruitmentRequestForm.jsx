@@ -10,6 +10,7 @@ import {
 } from '../../../entities/recruitment-request/index.js';
 import { DateTimePicker } from '../../../entities/recruitment-request/index.js';
 import { requestFormCompletion } from '../../../entities/recruitment-request/index.js';
+import RequestFormSelect from './RequestFormSelect.jsx';
 import './requestForm.css';
 
 function toggleId(ids, id) {
@@ -83,28 +84,25 @@ const RecruitmentRequestForm = ({
                 {required ? requiredSuffix : ''}
                 {extraHint ? <span className="requestForm__optional"> {extraHint}</span> : null}
             </label>
-            <div className="requestForm__selectWrap">
-                <select
-                    id={fieldId(name)}
-                    disabled={disabled || fieldDisabled}
-                    value={form[name] ?? ''}
-                    aria-invalid={errors[name] ? 'true' : undefined}
-                    aria-describedby={errors[name] ? fieldErrorId(name) : undefined}
-                    onChange={(event) => {
-                        if (onChange) {
-                            onChange(event.target.value);
-                            return;
-                        }
-                        set({ [name]: event.target.value });
-                    }}
-                >
-                    <option value="">{placeholder}</option>
-                    {Object.entries(options).map(([id, optionLabel]) => (
-                        <option key={id} value={id}>{optionLabel}</option>
-                    ))}
-                </select>
-                <span className="requestForm__chevron" aria-hidden="true" />
-            </div>
+            <RequestFormSelect
+                id={fieldId(name)}
+                value={form[name] ?? ''}
+                options={Object.entries(options).map(([optionValue, optionLabel]) => ({
+                    value: optionValue,
+                    label: optionLabel,
+                }))}
+                placeholder={placeholder}
+                disabled={disabled || fieldDisabled}
+                invalid={Boolean(errors[name])}
+                describedBy={errors[name] ? fieldErrorId(name) : undefined}
+                onChange={(nextValue) => {
+                    if (onChange) {
+                        onChange(nextValue);
+                        return;
+                    }
+                    set({ [name]: nextValue });
+                }}
+            />
             {hint ? <span className="requestForm__optional">{hint}</span> : null}
             {fieldError(name)}
         </div>
